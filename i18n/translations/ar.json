@@ -53,7 +53,7 @@
   "landing.login_prompt": "سجّل الدخول لتبدأ تدقيق مصادر ويكيبيديا",
   "landing.login_to_start": "سجّل الدخول للبدء",
   "login.title": "تسجيل الدخول - مُدقِّقُ الويكي",
-  "login.subtitle": "نظام تصنيف دعم المصادر",
+  "login.subtitle": "نظام تصنيف صحة المصادر",
   "login.username_placeholder": "اسم المستخدم في ويكيبيديا",
   "login.username_hint": "مطلوب لعرض اسمك في الإحصاءات. يمكن تغييره لاحقًا من التفضيلات.",
   "login.submit": "دخول",
@@ -434,5 +434,7 @@
   "api.err_email_invalid": "صيغة البريد الإلكتروني غير صالحة",
   "api.err_email_in_use": "هذا البريد مستخدم بالفعل",
   "api.err_target_required": "الهدف مطلوب",
-  "api.err_target_invalid": "قيمة الهدف غير صالحة"
+  "api.err_target_invalid": "قيمة الهدف غير صالحة",
+  "api.err_unauthorized": "انتهت جلستك. يرجى تسجيل الدخول من جديد.",
+  "api.err_server": "حدث خطأ في الخادم. حاول مرة أخرى."
 }

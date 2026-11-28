@@ -422,5 +422,7 @@
   "api.err_email_invalid": "Invalid email format",
   "api.err_email_in_use": "Email already in use",
   "api.err_target_required": "Target is required",
-  "api.err_target_invalid": "Invalid target value"
+  "api.err_target_invalid": "Invalid target value",
+  "api.err_unauthorized": "Unauthorized",
+  "api.err_server": "Internal server error"
 }

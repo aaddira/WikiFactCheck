@@ -227,6 +227,15 @@ class AnnotatorWebTests(AnnotatorBase, unittest.TestCase):
         uid = self.make_user("unapproved_en@example.com", "en", False)
         self.assertEqual(self.login(uid).get("/api/pair/next").get_json()["error"], "Must be approved by admin to annotate")
 
+    def test_logged_out_api_error_follows_cookie_language(self):
+        def anon(lang):
+            c = self.main.app.test_client()
+            c.set_cookie("lang", lang)
+            return c.get("/api/pair/next")
+        self.assertEqual(anon("ar").status_code, 401)
+        self.assertIn("انتهت جلستك", anon("ar").get_json()["error"])
+        self.assertEqual(anon("en").get_json()["error"], "Unauthorized")
+
     def test_js_catalog_shipped_in_arabic(self):
         uid = self.make_user("js_ar@example.com", "ar", True)
         html = self.login(uid).get("/annotate").get_data(as_text=True)

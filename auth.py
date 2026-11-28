@@ -39,7 +39,8 @@ def login_required(f):
         user = get_current_user()
         if not user:
             if request.path.startswith("/api"):
-                return jsonify({"error": "Unauthorized"}), 401
+                from i18n.web import t  # local import: avoids a circular import at module load
+                return jsonify({"error": str(t("api.err_unauthorized"))}), 401
             else:
                 return redirect(url_for("login_page"))
         g.user = user  # Ensure user is in request context

@@ -1,23 +1,23 @@
 {% extends "base.html" %}
 {% import "_fact_check_components.html" as components %}
 
-{% block title %}Annotate - WikiFactCheck{% endblock %}
+{% block title %}{{ t('annotate.title') }}{% endblock %}
 
 {% block content %}
 <div class="max-w-7xl mx-auto px-4 py-6">
     {% if preview_mode %}
-    <div class="mb-6 bg-red-50 dark:bg-red-900 border-l-4 border-red-500 p-4 rounded">
+    <div class="mb-6 bg-red-50 dark:bg-red-900 border-s-4 border-red-500 p-4 rounded">
         <div class="flex items-center gap-2">
             <span class="text-xl">🔒</span>
             <div>
-                <div class="font-semibold text-red-900 dark:text-red-100">Annotation Preview — Read-Only</div>
+                <div class="font-semibold text-red-900 dark:text-red-100">{{ t('annotate.preview_heading') }}</div>
                 <div class="text-sm text-red-800 dark:text-red-200">
-                    <strong>You cannot annotate yet.</strong> To start annotating, you must:
-                    <ol class="list-decimal list-inside mt-2 ml-2">
-                        <li>Take the <a href="/test/post-login" class="underline font-semibold text-red-700 dark:text-red-300 hover:text-red-600 dark:hover:text-red-200">Qualification Test</a></li>
-                        <li>Wait for admin approval</li>
+                    {{ t('annotate.preview_cannot') }}
+                    <ol class="list-decimal list-inside mt-2 ms-2">
+                        <li>{{ t('annotate.preview_step1_html') }}</li>
+                        <li>{{ t('annotate.preview_step2') }}</li>
                     </ol>
-                    This interface is for preview only. All text fields are locked.
+                    {{ t('annotate.preview_note') }}
                 </div>
             </div>
         </div>
@@ -27,15 +27,15 @@
     <!-- Progress bar -->
     <div class="mb-6 bg-white dark:bg-gray-800 rounded-lg shadow p-4">
         <div class="flex justify-between items-center mb-2">
-            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Your Progress</h2>
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('annotate.your_progress') }}</h2>
             <div class="flex items-center gap-3">
-                <span id="progress-text" class="text-sm text-gray-600 dark:text-gray-400">Loading...</span>
+                <span id="progress-text" class="text-sm text-gray-600 dark:text-gray-400">{{ t('common.loading') }}</span>
                 <button onclick="openTargetModal()" class="px-3 py-1 text-sm bg-emerald-100 dark:bg-emerald-900 text-emerald-700 dark:text-emerald-100 rounded hover:bg-emerald-200 dark:hover:bg-emerald-800 transition">
-                    Set Target
+                    {{ t('annotate.set_target') }}
                 </button>
                 {% if not preview_mode %}
                 <a href="/history" class="px-3 py-1 text-sm bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-100 rounded hover:bg-blue-200 dark:hover:bg-blue-800 transition">
-                    📋 History
+                    {{ t('annotate.history') }}
                 </a>
                 {% endif %}
             </div>
@@ -46,11 +46,11 @@
         <div id="target-info" class="text-xs text-gray-500 dark:text-gray-400 mt-2"></div>
     </div>
 
-    <!-- Article Header -->
+    <!-- Article Header (English Wikipedia title -> direction follows its own text) -->
     <div class="mb-6 bg-white rounded-lg shadow p-6">
         <div class="flex flex-col items-center justify-center">
-            <a id="articleLink" href="#" target="_blank" class="text-3xl font-bold text-emerald-600 hover:underline text-center">
-                Loading...
+            <a id="articleLink" href="#" target="_blank" dir="auto" class="text-3xl font-bold text-emerald-600 hover:underline text-center">
+                {{ t('common.loading') }}
             </a>
             <div class="mt-3 flex items-center gap-2">
                 <img src="{{ url_for('static', filename='images/wikipedia_logo.svg') }}" alt="Wikipedia" class="h-12">
@@ -63,40 +63,39 @@
 
     <!-- Main annotation panels -->
     <div class="annotation-container">
-        <!-- Left panel: Passage to Evaluate (Full Passage Context) -->
+        <!-- Passage to Evaluate (Full Passage Context) -->
         <div class="panel">
-            <div class="panel-title">Passage to Evaluate</div>
+            <div class="panel-title">{{ t('fc.passage_title') }}</div>
 
-            <!-- Fact highlighting instruction box - shared component -->
             <div class="passage-text-box" id="contextContent">
-                <span class="empty-state">Loading passage...</span>
+                <span class="empty-state">{{ t('fc.loading_passage') }}</span>
             </div>
         </div>
 
-        <!-- Right panel: Citation -->
+        <!-- Citation -->
         <div class="panel">
-            <div class="panel-title">Citation Text (Reference)</div>
+            <div class="panel-title">{{ t('fc.citation_title') }}</div>
 
             <!-- Citation URL shown at top -->
             <div class="metadata-section" style="margin-bottom: 12px;">
                 <div class="metadata-item">
-                    <div class="metadata-label">Citation Source</div>
+                    <div class="metadata-label">{{ t('fc.citation_source') }}</div>
                     <div class="citation-url-box">
-                        <a id="citationUrl" href="#" target="_blank" style="color: #059669; font-weight: 600;">View Source</a>
+                        <a id="citationUrl" href="#" target="_blank" style="color: #059669; font-weight: 600;">{{ t('fc.view_source') }}</a>
                     </div>
                 </div>
             </div>
 
             <!-- Citation text -->
             <div class="citation-text-box" id="citationText">
-                <span class="empty-state">Loading citation...</span>
+                <span class="empty-state">{{ t('fc.loading_citation') }}</span>
             </div>
 
             <!-- Additional metadata -->
             <div class="metadata-section" style="margin-top: 12px;">
                 <div class="metadata-item">
-                    <div class="metadata-label">Citation Details</div>
-                    <div class="metadata-value" id="citationMeta">—</div>
+                    <div class="metadata-label">{{ t('fc.citation_details') }}</div>
+                    <div class="metadata-value wiki-content" id="citationMeta">—</div>
                 </div>
             </div>
         </div>
@@ -107,111 +106,113 @@
         <!-- Instructions - shared component -->
         {{ components.annotation_instructions() }}
 
-        <!-- Label selection -->
+        <!-- Label selection. Radio `value`s are the stored English labels; only the text is translated. -->
         <div class="form-section">
-            <div class="form-section-title">Fact-Check Decision</div>
+            <div class="form-section-title">{{ t('fc.decision_title') }}</div>
             <div class="label-options">
                 <div class="label-radio">
                     <input type="radio" id="label-supported" name="label" value="Supported">
-                    <label for="label-supported" title="All highlighted claims are correctly grounded in the source text.">
-                        <span>✅ Supported</span>
-                        <span class="label-shortcut">Press 1</span>
+                    <label for="label-supported" title="{{ t('fc.tip_supported') }}">
+                        <span>✅ {{ t('label.supported') }}</span>
+                        <span class="label-shortcut">{{ t('fc.press_key', n=1) }}</span>
                     </label>
                 </div>
                 <div class="label-radio">
                     <input type="radio" id="label-not-supported" name="label" value="Not Supported">
-                    <label for="label-not-supported" title="All highlighted claims are missing from the source or contradicted by it.">
-                        <span>❌ Not Supported</span>
-                        <span class="label-shortcut">Press 2</span>
+                    <label for="label-not-supported" title="{{ t('fc.tip_not_supported') }}">
+                        <span>❌ {{ t('label.not_supported') }}</span>
+                        <span class="label-shortcut">{{ t('fc.press_key', n=2) }}</span>
                     </label>
                 </div>
                 <div class="label-radio">
                     <input type="radio" id="label-mixed" name="label" value="Mixed">
-                    <label for="label-mixed" title="Some parts of the claim(s) are supported, some are not.">
-                        <span>⚠️ Mixed</span>
-                        <span class="label-shortcut">Press 3</span>
+                    <label for="label-mixed" title="{{ t('fc.tip_mixed') }}">
+                        <span>⚠️ {{ t('label.mixed') }}</span>
+                        <span class="label-shortcut">{{ t('fc.press_key', n=3) }}</span>
                     </label>
                 </div>
                 <div class="label-radio">
                     <input type="radio" id="label-unverifiable" name="label" value="Unverifiable">
-                    <label for="label-unverifiable" title="Claim itself is inherently unverifiable (e.g. a subjective opinion).">
-                        <span>🔍 Unverifiable</span>
-                        <span class="label-shortcut">Press 4</span>
+                    <label for="label-unverifiable" title="{{ t('fc.tip_unverifiable') }}">
+                        <span>🔍 {{ t('label.unverifiable') }}</span>
+                        <span class="label-shortcut">{{ t('fc.press_key', n=4) }}</span>
                     </label>
                 </div>
                 <div class="label-radio">
                     <input type="radio" id="label-source-link-error" name="label" value="Source link error">
-                    <label for="label-source-link-error" title="URL leads to unrelated content.">
-                        <span>🔗 Source Link Error</span>
-                        <span class="label-shortcut">Press 5</span>
+                    <label for="label-source-link-error" title="{{ t('fc.tip_source_link_error') }}">
+                        <span>🔗 {{ t('label.source_link_error') }}</span>
+                        <span class="label-shortcut">{{ t('fc.press_key', n=5) }}</span>
                     </label>
                 </div>
             </div>
 
             <!-- Label definitions (expandable) -->
-            <details class="label-definitions" style="margin-top: 1.5rem; padding: 1rem; background: #d1d5db; border-radius: 6px; border-left: 3px solid #0284c7;">
+            <details class="label-definitions" style="margin-top: 1.5rem; padding: 1rem; background: #d1d5db; border-radius: 6px; border-inline-start: 3px solid #0284c7;">
                 <summary style="cursor: pointer; font-weight: 600; color: #1f2937; user-select: none;">
-                    📖 View Label Definitions
+                    {{ t('fc.defs_summary') }}
                 </summary>
-                <div style="margin-top: 1rem; space-y: 0.75rem;">
+                <div style="margin-top: 1rem;">
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-weight: 600; color: #059669; margin-bottom: 0.25rem;">✅ Supported</div>
-                        <div style="font-size: 0.95em; color: #1f2937;">All highlighted claims are correctly grounded in the source text.</div>
+                        <div style="font-weight: 600; color: #059669; margin-bottom: 0.25rem;">✅ {{ t('label.supported') }}</div>
+                        <div style="font-size: 0.95em; color: #1f2937;">{{ t('fc.tip_supported') }}</div>
                     </div>
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-weight: 600; color: #dc2626; margin-bottom: 0.25rem;">❌ Not Supported</div>
-                        <div style="font-size: 0.95em; color: #1f2937;">All highlighted claims are missing from the source or contradicted by it.</div>
+                        <div style="font-weight: 600; color: #dc2626; margin-bottom: 0.25rem;">❌ {{ t('label.not_supported') }}</div>
+                        <div style="font-size: 0.95em; color: #1f2937;">{{ t('fc.tip_not_supported') }}</div>
                     </div>
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-weight: 600; color: #f59e0b; margin-bottom: 0.25rem;">⚠️ Mixed</div>
-                        <div style="font-size: 0.95em; color: #1f2937;">A claim or more in the response are correctly grounded in the source text, but other claims (either explicit or implicit) are not.</div>
+                        <div style="font-weight: 600; color: #f59e0b; margin-bottom: 0.25rem;">⚠️ {{ t('label.mixed') }}</div>
+                        <div style="font-size: 0.95em; color: #1f2937;">{{ t('fc.def_mixed') }}</div>
                     </div>
                     <div style="margin-bottom: 1rem;">
-                        <div style="font-weight: 600; color: #7c3aed; margin-bottom: 0.25rem;">🔍 Unverifiable</div>
-                        <div style="font-size: 0.95em; color: #1f2937;">The response has no factual claims to verify due to consisting of opinions, subjective claims, unquantifiable statements, responding to an unanswerable question, or similar.</div>
-                        <div style="font-size: 0.85em; color: #6b7280; margin-top: 0.5rem; font-style: italic;">Example: "Lord of the Rings is the best book ever written"</div>
+                        <div style="font-weight: 600; color: #7c3aed; margin-bottom: 0.25rem;">🔍 {{ t('label.unverifiable') }}</div>
+                        <div style="font-size: 0.95em; color: #1f2937;">{{ t('fc.def_unverifiable') }}</div>
+                        <div style="font-size: 0.85em; color: #6b7280; margin-top: 0.5rem; font-style: italic;">{{ t('fc.def_unverifiable_example') }}</div>
                     </div>
                     <div>
-                        <div style="font-weight: 600; color: #0284c7; margin-bottom: 0.25rem;">🔗 Source Link Error</div>
-                        <div style="font-size: 0.95em; color: #1f2937;">The source document is either a broken link or clearly irrelevant content that was mistakenly cited.</div>
-                        <div style="font-size: 0.85em; color: #6b7280; margin-top: 0.5rem; font-style: italic;">Example: A web page about hamsters is linked in a claim for the red pandas article, no red pandas are mentioned in the source!</div>
+                        <div style="font-weight: 600; color: #0284c7; margin-bottom: 0.25rem;">🔗 {{ t('label.source_link_error') }}</div>
+                        <div style="font-size: 0.95em; color: #1f2937;">{{ t('fc.def_source_link_error') }}</div>
+                        <div style="font-size: 0.85em; color: #6b7280; margin-top: 0.5rem; font-style: italic;">{{ t('fc.def_source_link_error_example') }}</div>
                     </div>
                 </div>
             </details>
         </div>
 
-        <!-- Quote field -->
+        <!-- Quote field (pasted from English sources -> direction follows the text) -->
         <div class="form-field">
-            <label for="quote">Supporting or Contradicting Quote</label>
+            <label for="quote">{{ t('fc.quote_label') }}</label>
             <textarea
                 id="quote"
                 name="quote"
-                placeholder="Paste exact verbatim text from the citation that supports or contradicts the passage..."
-                {% if preview_mode %}disabled title="Locked — take the qualification test and get admin approval to enable annotation"{% endif %}
+                dir="auto"
+                placeholder="{{ t('fc.quote_placeholder') }}"
+                {% if preview_mode %}disabled title="{{ t('fc.locked_tip') }}"{% endif %}
             ></textarea>
             <div class="form-field-hint">
                 {% if preview_mode %}
-                <span class="text-red-600 font-semibold">🔒 Locked — complete qualification test to unlock</span>
+                <span class="text-red-600 font-semibold">{{ t('fc.locked_hint') }}</span>
                 {% else %}
-                Copy and paste the exact text from the source. This is required unless you skip.
+                {{ t('fc.quote_hint') }}
                 {% endif %}
             </div>
         </div>
 
         <!-- Explanation field -->
         <div class="form-field">
-            <label for="explanation">Explanation</label>
+            <label for="explanation">{{ t('fc.explanation_label') }}</label>
             <textarea
                 id="explanation"
                 name="explanation"
-                placeholder="Briefly explain how the quote supports or contradicts the passage. Mention uncertainties or difficulties if any."
-                {% if preview_mode %}disabled title="Locked — take the qualification test and get admin approval to enable annotation"{% endif %}
+                dir="auto"
+                placeholder="{{ t('fc.explanation_placeholder') }}"
+                {% if preview_mode %}disabled title="{{ t('fc.locked_tip') }}"{% endif %}
             ></textarea>
             <div class="form-field-hint">
                 {% if preview_mode %}
-                <span class="text-red-600 font-semibold">🔒 Locked — complete qualification test to unlock</span>
+                <span class="text-red-600 font-semibold">{{ t('fc.locked_hint') }}</span>
                 {% else %}
-                Provide context for your decision. This is required unless you skip.
+                {{ t('fc.explanation_hint') }}
                 {% endif %}
             </div>
         </div>
@@ -219,14 +220,14 @@
         <!-- Buttons -->
         <div class="btn-group" style="display: flex; justify-content: space-between; align-items: center; gap: 1rem;">
             <button type="button" id="go-back-btn" class="btn btn-secondary" onclick="goBackToLastPair()" style="visibility: hidden; width: 0; margin: 0; padding: 0;" {% if preview_mode %}disabled{% endif %}>
-                ↩️ Go Back to Last
+                {{ t('annotate.go_back') }}
             </button>
-            <div style="display: flex; gap: 1rem; margin-left: auto;">
+            <div style="display: flex; gap: 1rem; margin-inline-start: auto;">
                 <button type="button" id="skip-btn" class="btn btn-secondary" onclick="skipWithWarning()" {% if preview_mode %}disabled{% endif %}>
-                    Skip
+                    {{ t('fc.skip') }}
                 </button>
                 <button type="button" id="save-btn" class="btn btn-primary" onclick="handleSave()" {% if preview_mode %}disabled{% endif %}>
-                    Save & Next
+                    {{ t('fc.save_next') }}
                 </button>
             </div>
         </div>
@@ -236,19 +237,19 @@
 <!-- Target Modal -->
 <div id="targetModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
     <div class="bg-white rounded-lg shadow-lg p-6 max-w-sm w-full mx-4">
-        <h3 class="text-xl font-bold mb-4">Set Your Annotation Target</h3>
-        <p class="text-gray-600 dark:text-gray-300 mb-4">Set a personal goal for how many annotations you'd like to complete.</p>
-        <input type="number" id="targetInput" min="1" placeholder="e.g., 50" class="w-full px-3 py-2 border rounded-lg mb-4 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-emerald-500">
+        <h3 class="text-xl font-bold mb-4">{{ t('annotate.modal_title') }}</h3>
+        <p class="text-gray-600 dark:text-gray-300 mb-4">{{ t('annotate.modal_desc') }}</p>
+        <input type="number" id="targetInput" min="1" dir="ltr" placeholder="{{ t('annotate.modal_placeholder') }}" class="w-full px-3 py-2 border rounded-lg mb-4 bg-white dark:bg-gray-700 text-gray-900 dark:text-white border-gray-300 dark:border-gray-600 focus:ring-2 focus:ring-emerald-500">
         <div class="flex gap-3">
             <button onclick="closeTargetModal()" class="flex-1 px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition">
-                Cancel
+                {{ t('common.cancel') }}
             </button>
             <button onclick="saveTarget()" class="flex-1 px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition">
-                Save
+                {{ t('common.save') }}
             </button>
         </div>
         <button onclick="clearTarget()" class="w-full mt-3 px-4 py-2 text-sm text-red-600 hover:text-red-800 transition">
-            Clear Target
+            {{ t('annotate.clear_target') }}
         </button>
     </div>
 </div>

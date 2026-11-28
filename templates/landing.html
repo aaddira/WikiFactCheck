@@ -38,7 +38,7 @@
         <div class="annotation-container">
             <!-- Passage panel -->
             <div class="panel">
-                <div class="panel-title">{{ t('landing.passage_title') }}</div>
+                <div class="panel-title">{{ t('fc.passage_title') }}</div>
 
                 <!-- Fact highlighting instruction - shared component -->
                 <div style="margin-bottom: 12px;">{{ components.fact_check_note() }}</div>
@@ -50,14 +50,14 @@
 
             <!-- Citation panel -->
             <div class="panel">
-                <div class="panel-title">{{ t('landing.citation_title') }}</div>
+                <div class="panel-title">{{ t('fc.citation_title') }}</div>
 
                 <!-- Citation URL shown at top -->
                 <div class="metadata-section" style="margin-bottom: 12px;">
                     <div class="metadata-item">
-                        <div class="metadata-label">{{ t('landing.citation_source') }}</div>
+                        <div class="metadata-label">{{ t('fc.citation_source') }}</div>
                         <div class="citation-url-box">
-                            <a href="#" onclick="return false" style="color: #999; cursor: not-allowed;">{{ t('landing.view_source') }}</a>
+                            <a href="#" onclick="return false" style="color: #999; cursor: not-allowed;">{{ t('fc.view_source') }}</a>
                         </div>
                     </div>
                 </div>
@@ -70,7 +70,7 @@
                 <!-- Additional metadata -->
                 <div class="metadata-section" style="margin-top: 12px;">
                     <div class="metadata-item">
-                        <div class="metadata-label">{{ t('landing.citation_details') }}</div>
+                        <div class="metadata-label">{{ t('fc.citation_details') }}</div>
                         <div class="metadata-value wiki-content" id="citationMeta">—</div>
                     </div>
                 </div>
@@ -84,41 +84,41 @@
 
             <!-- Label selection. The radio `value`s are the stored English labels; only the text is translated. -->
             <div class="form-section">
-                <div class="form-section-title">{{ t('landing.decision_title') }}</div>
+                <div class="form-section-title">{{ t('fc.decision_title') }}</div>
                 <div class="label-options">
                     <div class="label-radio">
                         <input type="radio" id="label-supported" name="label" value="Supported" disabled>
                         <label for="label-supported" style="opacity: 0.5; cursor: not-allowed;">
                             <span>✅ <strong>{{ t('label.supported') }}</strong></span>
-                            <span class="label-shortcut">{{ t('landing.press_key', n=1) }}</span>
+                            <span class="label-shortcut">{{ t('fc.press_key', n=1) }}</span>
                         </label>
                     </div>
                     <div class="label-radio">
                         <input type="radio" id="label-not-supported" name="label" value="Not Supported" disabled>
                         <label for="label-not-supported" style="opacity: 0.5; cursor: not-allowed;">
                             <span>❌ <strong>{{ t('label.not_supported') }}</strong></span>
-                            <span class="label-shortcut">{{ t('landing.press_key', n=2) }}</span>
+                            <span class="label-shortcut">{{ t('fc.press_key', n=2) }}</span>
                         </label>
                     </div>
                     <div class="label-radio">
                         <input type="radio" id="label-mixed" name="label" value="Mixed" disabled>
                         <label for="label-mixed" style="opacity: 0.5; cursor: not-allowed;">
                             <span>⚠️ <strong>{{ t('label.mixed') }}</strong></span>
-                            <span class="label-shortcut">{{ t('landing.press_key', n=3) }}</span>
+                            <span class="label-shortcut">{{ t('fc.press_key', n=3) }}</span>
                         </label>
                     </div>
                     <div class="label-radio">
                         <input type="radio" id="label-unverifiable" name="label" value="Unverifiable" disabled>
                         <label for="label-unverifiable" style="opacity: 0.5; cursor: not-allowed;">
                             <span>🔍 <strong>{{ t('label.unverifiable') }}</strong></span>
-                            <span class="label-shortcut">{{ t('landing.press_key', n=4) }}</span>
+                            <span class="label-shortcut">{{ t('fc.press_key', n=4) }}</span>
                         </label>
                     </div>
                     <div class="label-radio">
                         <input type="radio" id="label-source-link-error" name="label" value="Source link error" disabled>
                         <label for="label-source-link-error" style="opacity: 0.5; cursor: not-allowed;">
                             <span>🔗 <strong>{{ t('label.source_link_error') }}</strong></span>
-                            <span class="label-shortcut">{{ t('landing.press_key', n=5) }}</span>
+                            <span class="label-shortcut">{{ t('fc.press_key', n=5) }}</span>
                         </label>
                     </div>
                 </div>
@@ -126,41 +126,41 @@
 
             <!-- Quote field (quotes are pasted from English sources -> dir="auto") -->
             <div class="form-field">
-                <label for="quote">{{ t('landing.quote_label') }}</label>
+                <label for="quote">{{ t('fc.quote_label') }}</label>
                 <textarea
                     id="quote"
                     name="quote"
                     dir="auto"
-                    placeholder="{{ t('landing.quote_placeholder') }}"
+                    placeholder="{{ t('fc.quote_placeholder') }}"
                     disabled
                 ></textarea>
                 <div class="form-field-hint">
-                    {{ t('landing.quote_hint') }}
+                    {{ t('fc.quote_hint') }}
                 </div>
             </div>
 
             <!-- Explanation field -->
             <div class="form-field">
-                <label for="explanation">{{ t('landing.explanation_label') }}</label>
+                <label for="explanation">{{ t('fc.explanation_label') }}</label>
                 <textarea
                     id="explanation"
                     name="explanation"
                     dir="auto"
-                    placeholder="{{ t('landing.explanation_placeholder') }}"
+                    placeholder="{{ t('fc.explanation_placeholder') }}"
                     disabled
                 ></textarea>
                 <div class="form-field-hint">
-                    {{ t('landing.explanation_hint') }}
+                    {{ t('fc.explanation_hint') }}
                 </div>
             </div>
 
             <!-- Buttons -->
             <div class="btn-group">
                 <button type="button" class="btn btn-secondary" disabled onclick="return false">
-                    {{ t('landing.skip') }}
+                    {{ t('fc.skip') }}
                 </button>
                 <button type="button" class="btn btn-primary" disabled onclick="return false">
-                    {{ t('landing.save_next') }}
+                    {{ t('fc.save_next') }}
                 </button>
             </div>
 

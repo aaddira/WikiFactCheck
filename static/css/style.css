@@ -1077,3 +1077,12 @@ html[dir="rtl"] .rtl-flip { transform: scaleX(-1); }
 html.dark .lang-switch { background: #374151; color: #d1d5db; }
 [data-theme="dark"] .lang-switch:hover,
 html.dark .lang-switch:hover { background: #4b5563; }
+
+/* UI messages that live inside the forced-LTR content boxes (notes, loading/empty states)
+   follow the page direction, not the Wikipedia text's. */
+html[dir="rtl"] .passage-text-box .fact-check-note,
+html[dir="rtl"] .empty-state {
+    direction: rtl;
+    unicode-bidi: isolate;
+}
+html[dir="rtl"] .passage-text-box .fact-check-note { text-align: start; }

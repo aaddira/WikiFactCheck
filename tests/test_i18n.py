@@ -116,7 +116,7 @@ class WebTests(unittest.TestCase):
 
     def test_unconverted_pages_not_in_translated_set(self):
         from i18n.web import TRANSLATED_ENDPOINTS
-        self.assertNotIn("annotate_page", TRANSLATED_ENDPOINTS)
+        self.assertNotIn("history_page", TRANSLATED_ENDPOINTS)  # update as pages are converted
 
     def test_disabled_flag_serves_english_only(self):
         app = self.main.app
@@ -150,6 +150,64 @@ class WebTests(unittest.TestCase):
                 self.assertEqual((u.language, u.email_language), ("en", "en"))
         finally:
             main.send_confirmation_email = orig
+
+
+class AnnotatorWebTests(unittest.TestCase):
+    """Logged-in annotator pages: render fully in the user's saved language, no leaks."""
+
+    @classmethod
+    def setUpClass(cls):
+        import main
+        cls.main = main
+        main.app.config.update(TESTING=True)
+        with main.app.app_context():
+            main.db.create_all()
+
+    def make_user(self, email, lang, approved):
+        main = self.main
+        with main.app.app_context():
+            u = main.User(email=email, wiki_username=email.split("@")[0], email_confirmed=True,
+                          language=lang, email_language=lang, test_approved_by_admin=approved)
+            main.db.session.add(u)
+            main.db.session.commit()
+            return u.id
+
+    def login(self, uid):
+        c = self.main.app.test_client()
+        with c.session_transaction() as s:
+            s["user_id"] = uid
+        return c
+
+    def assert_clean(self, html, lang, where):
+        words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", visible_text(html))}
+        if lang == "ar":
+            self.assertIn('lang="ar" dir="rtl"', html, where)
+            self.assertEqual(sorted(words - LATIN_ALLOWED - {"english"}), [], f"English leaked into {where}")
+        else:
+            self.assertIn('lang="en" dir="ltr"', html, where)
+            self.assertFalse(ARABIC.search(visible_text(html).replace("العربية", "")), f"Arabic leaked into {where}")
+
+    def test_annotate_page_arabic_and_english(self):
+        for approved in (True, False):  # full interface and read-only preview
+            for lang in ("ar", "en"):
+                uid = self.make_user(f"an{int(approved)}{lang}@example.com", lang, approved)
+                html = self.login(uid).get("/annotate").get_data(as_text=True)
+                self.assert_clean(html, lang, f"/annotate approved={approved} lang={lang}")
+                self.assertIn('value="Source link error"', html)  # stored value untouched
+
+    def test_api_errors_follow_user_language(self):
+        uid = self.make_user("unapproved_ar@example.com", "ar", False)
+        r = self.login(uid).get("/api/pair/next")
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("يجب أن يوافق المشرف", r.get_json()["error"])
+        uid = self.make_user("unapproved_en@example.com", "en", False)
+        self.assertEqual(self.login(uid).get("/api/pair/next").get_json()["error"], "Must be approved by admin to annotate")
+
+    def test_js_catalog_shipped_in_arabic(self):
+        uid = self.make_user("js_ar@example.com", "ar", True)
+        html = self.login(uid).get("/annotate").get_data(as_text=True)
+        self.assertIn("window.I18N", html)
+        self.assertIn("js.annotations.few", html)
 
 
 class EmailTests(unittest.TestCase):

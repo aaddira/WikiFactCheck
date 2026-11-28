@@ -145,7 +145,7 @@ async function skipWithWarning() {
     const quote = document.getElementById('quote').value.trim();
     const explanation = document.getElementById('explanation').value.trim();
     if ((quote || explanation) && hasUnsavedChanges) {
-        if (!confirm('You have unsaved changes. Do you want to skip this pair and lose your changes?')) {
+        if (!confirm(i18n('js.confirm_skip_unsaved'))) {
             return;
         }
     }
@@ -281,10 +281,18 @@ async function loadNextPair() {
         const data = await response.json();
 
         if (!response.ok || data.status !== "ok") {
+            // Known non-error statuses get a specific, translated message.
+            const statusMessages = {
+                cap_reached: "js.status_cap_reached",
+                project_complete: "js.status_project_complete",
+                no_candidates: "js.status_no_candidates",
+            };
             if (data.status === "no_samples") {
-                showStatus("info", "No samples available yet for preview");
+                showStatus("info", i18n("js.no_samples_preview"));
+            } else if (statusMessages[data.status]) {
+                showStatus("info", i18n(statusMessages[data.status]));
             } else {
-                showStatus(data.status || "error", data.error || "Failed to load next pair");
+                showStatus("error", data.error || i18n("js.failed_next"));
             }
             disableForm();
             return;
@@ -307,14 +315,14 @@ async function loadNextPair() {
             });
         }
     } catch (error) {
-        showStatus("error", `Error loading pair: ${error.message}`);
+        showStatus("error", i18n("js.error_loading_pair", { msg: error.message }));
         disableForm();
     }
 }
 
 function renderPair(pair) {
     // Article title (prominent header)
-    const articleTitle = pair.article_title || "Unknown Article";
+    const articleTitle = pair.article_title || i18n("js.unknown_article");
     document.getElementById("articleLink").textContent = articleTitle;
     document.getElementById("articleLink").href = `https://en.wikipedia.org/wiki/${encodeURIComponent(articleTitle)}`;
 
@@ -322,17 +330,20 @@ function renderPair(pair) {
     const contextEl = document.getElementById("contextContent");
     if (pair.passage_context) {
         const highlighted = highlightFacts(pair.passage_context);
-        contextEl.innerHTML = `<div class="fact-check-note"><span>Passage to Fact Check Underlined in Red</span></div><pre>${highlighted}</pre>`;
+        contextEl.innerHTML = `<div class="fact-check-note"><span>${i18n("js.fact_note")}</span></div><pre>${highlighted}</pre>`;
         contextEl.classList.remove("empty-state");
     } else {
-        contextEl.innerHTML = '<span class="empty-state">No passage available</span>';
+        contextEl.innerHTML = `<span class="empty-state">${i18n("js.no_passage")}</span>`;
         contextEl.classList.add("empty-state");
     }
 
-    // Citation
-    document.getElementById("citationText").textContent = pair.citation_raw_text
-        ? pair.citation_raw_text.substring(0, 10000)
-        : "No citation text";
+    // Citation (English source text; the fallback is a UI message, so it gets its own direction)
+    const citationEl = document.getElementById("citationText");
+    if (pair.citation_raw_text) {
+        citationEl.textContent = pair.citation_raw_text.substring(0, 10000);
+    } else {
+        citationEl.innerHTML = `<span class="empty-state">${i18n("js.no_citation_text")}</span>`;
+    }
 
     // Note: citation_title, citation_journal, and citation_year are not in the dataset
     // Only citation_source_url and citation_raw_text are available
@@ -349,7 +360,7 @@ function renderPair(pair) {
             urlEl.textContent = pair.citation_source_url.substring(0, 40);
         }
     } else {
-        urlEl.textContent = "No URL";
+        urlEl.textContent = i18n("js.no_url");
         urlEl.href = "#";
         urlEl.style.pointerEvents = "none";
         urlEl.style.color = "#999";
@@ -385,19 +396,19 @@ function validateForm() {
     const errors = [];
 
     if (!label) {
-        errors.push("Please select a label");
+        errors.push(i18n("js.pick_label"));
     }
 
     if (!quote) {
-        errors.push("Please provide a quote from the source");
+        errors.push(i18n("js.pick_quote"));
     }
 
     if (!explanation) {
-        errors.push("Please provide an explanation");
+        errors.push(i18n("js.pick_explanation"));
     }
 
     if (errors.length > 0) {
-        showStatus("error", "⚠️ Please complete the form:\n" + errors.join("\n"));
+        showStatus("error", i18n("js.complete_form") + "\n" + errors.join("\n"));
         return false;
     }
 
@@ -429,16 +440,16 @@ async function savePair() {
 
         if (!response.ok) {
             const data = await response.json();
-            showStatus("error", data.error || "Failed to save annotation");
+            showStatus("error", data.error || i18n("js.save_failed"));
             return;
         }
 
-        showStatus("success", "Annotation saved! Loading next pair...");
+        showStatus("success", i18n("js.saved_next"));
         clearDrafts();
         updateProgress();
         setTimeout(loadNextPair, 500);
     } catch (error) {
-        showStatus("error", `Error saving: ${error.message}`);
+        showStatus("error", i18n("js.error_saving", { msg: error.message }));
     } finally {
         isSaving = false;
     }
@@ -455,15 +466,15 @@ async function skipPair() {
         });
 
         if (!response.ok) {
-            showStatus("error", "Failed to skip pair");
+            showStatus("error", i18n("js.skip_failed"));
             return;
         }
 
-        showStatus("info", "Pair skipped. Loading next...");
+        showStatus("info", i18n("js.skipped"));
         updateProgress();
         setTimeout(loadNextPair, 500);
     } catch (error) {
-        showStatus("error", `Error skipping: ${error.message}`);
+        showStatus("error", i18n("js.error_skipping", { msg: error.message }));
     }
 }
 
@@ -480,20 +491,20 @@ async function updateProgress() {
         const current = data.annotations_count || 0;
         const target = userData.annotation_target;
 
-        let progressText = `${current} annotations`;
+        let progressText = i18nPlural("js.annotations", current);
         let progressPercent = 0;
 
         if (target && target > 0) {
             progressPercent = Math.min(100, (current / target) * 100);
             progressText = `${current} / ${target}`;
-            document.getElementById("target-info").textContent = `Your target: ${target} annotations`;
+            document.getElementById("target-info").textContent = i18n("js.target_info", { count: i18nPlural("js.annotations", target) });
         } else if (data.max_annotations_cap && data.max_annotations_cap > 0) {
             const remaining = data.remaining_until_cap || 0;
             progressPercent = Math.min(100, ((current / data.max_annotations_cap) * 100));
             progressText = `${current} / ${data.max_annotations_cap}`;
-            document.getElementById("target-info").textContent = `Cap: ${data.max_annotations_cap} annotations (${remaining} remaining)`;
+            document.getElementById("target-info").textContent = i18n("js.cap_info", { cap: i18nPlural("js.annotations", data.max_annotations_cap), remaining: remaining });
         } else {
-            document.getElementById("target-info").textContent = "No target set";
+            document.getElementById("target-info").textContent = i18n("js.no_target");
         }
 
         document.getElementById("progress-text").textContent = progressText;
@@ -527,7 +538,7 @@ function closeTargetModal() {
 async function saveTarget() {
     const target = document.getElementById("targetInput").value.trim();
     if (!target) {
-        alert("Please enter a target");
+        alert(i18n("js.enter_target"));
         return;
     }
 
@@ -540,20 +551,20 @@ async function saveTarget() {
 
         if (!response.ok) {
             const data = await response.json();
-            alert(data.error || "Failed to save target");
+            alert(data.error || i18n("js.save_target_failed"));
             return;
         }
 
         closeTargetModal();
         updateProgress();
-        showStatus("success", "Target updated!");
+        showStatus("success", i18n("js.target_updated"));
     } catch (error) {
-        alert("Error saving target: " + error.message);
+        alert(i18n("js.error_saving_target", { msg: error.message }));
     }
 }
 
 async function clearTarget() {
-    if (!confirm("Clear your annotation target?")) {
+    if (!confirm(i18n("js.confirm_clear_target"))) {
         return;
     }
 
@@ -565,15 +576,15 @@ async function clearTarget() {
         });
 
         if (!response.ok) {
-            alert("Failed to clear target");
+            alert(i18n("js.clear_target_failed"));
             return;
         }
 
         closeTargetModal();
         updateProgress();
-        showStatus("success", "Target cleared!");
+        showStatus("success", i18n("js.target_cleared"));
     } catch (error) {
-        alert("Error clearing target: " + error.message);
+        alert(i18n("js.error_clearing_target", { msg: error.message }));
     }
 }
 

@@ -3,6 +3,7 @@ from models import db, User, Pair, Annotation, Config, TestSubmission, Skip, Tes
 from auth import login_required, get_current_user, admin_required
 from assignment import get_next_pair, release_claim, get_annotators_per_sample
 from email_utils import send_test_submission_notification
+from i18n.web import t
 from datetime import datetime
 import uuid
 
@@ -87,7 +88,7 @@ def api_user_target():
     if target is not None:
         target = int(target) if target else None
         if target is not None and target < 1:
-            return jsonify({"error": "Target must be at least 1"}), 400
+            return jsonify({"error": str(t("api.err_target_min"))}), 400
         user.annotation_target = target
         db.session.commit()
 
@@ -104,7 +105,7 @@ def api_pair_next():
     user = get_current_user()
 
     if not user.test_approved_by_admin:
-        return jsonify({"error": "Must be approved by admin to annotate"}), 403
+        return jsonify({"error": str(t("api.err_not_approved"))}), 403
 
     result = get_next_pair(user.id)
     status = result["status"]
@@ -114,7 +115,7 @@ def api_pair_next():
         return jsonify({"status": status}), 200
 
     if status == "error":
-        return jsonify({"error": "Error getting next pair"}), 500
+        return jsonify({"error": str(t("api.err_next_pair"))}), 500
 
     # status == "ok"
     return jsonify({
@@ -144,7 +145,7 @@ def api_pair_get(pair_id):
     """Get a specific pair by ID."""
     pair = Pair.query.get(pair_id)
     if not pair:
-        return jsonify({"error": "Pair not found"}), 404
+        return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     return jsonify({
         "id": pair.id,
@@ -200,18 +201,18 @@ def api_annotation_save():
     explanation = data.get("explanation", "").strip()
 
     if not label:
-        return jsonify({"error": "Missing label"}), 400
+        return jsonify({"error": str(t("api.err_missing_label"))}), 400
 
     # Validate label
     valid_labels = ["Supported", "Not Supported", "Mixed", "Unverifiable", "Source link error"]
     if label not in valid_labels:
-        return jsonify({"error": f"Invalid label. Must be one of: {valid_labels}"}), 400
+        return jsonify({"error": str(t("api.err_invalid_label"))}), 400
 
     # Case 1: Updating existing annotation via history page
     if annotation_id:
         annotation = Annotation.query.filter_by(id=annotation_id, user_id=user.id).first()
         if not annotation:
-            return jsonify({"error": "Annotation not found"}), 404
+            return jsonify({"error": str(t("api.err_annotation_not_found"))}), 404
 
         annotation.label = label
         annotation.quote = quote
@@ -227,11 +228,11 @@ def api_annotation_save():
 
     # Case 2: Creating or updating annotation via annotate page
     if not pair_id:
-        return jsonify({"error": "Missing pair_id or annotation_id"}), 400
+        return jsonify({"error": str(t("api.err_missing_pair_or_annotation"))}), 400
 
     pair = Pair.query.get(pair_id)
     if not pair:
-        return jsonify({"error": "Pair not found"}), 404
+        return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     # Check if already annotated
     existing = Annotation.query.filter_by(pair_id=pair_id, user_id=user.id).first()
@@ -275,11 +276,11 @@ def api_annotation_skip():
     pair_id = data.get("pair_id")
 
     if not pair_id:
-        return jsonify({"error": "Missing pair_id"}), 400
+        return jsonify({"error": str(t("api.err_missing_pair_id"))}), 400
 
     pair = Pair.query.get(pair_id)
     if not pair:
-        return jsonify({"error": "Pair not found"}), 404
+        return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     # Check if already skipped
     from models import Skip
@@ -569,7 +570,7 @@ def api_get_annotation(annotation_id):
     annotation = Annotation.query.filter_by(id=annotation_id, user_id=user.id).first()
 
     if not annotation:
-        return jsonify({"error": "Annotation not found"}), 404
+        return jsonify({"error": str(t("api.err_annotation_not_found"))}), 404
 
     pair = Pair.query.get(annotation.pair_id)
     return jsonify({
@@ -590,7 +591,7 @@ def api_delete_annotation(annotation_id):
     annotation = Annotation.query.filter_by(id=annotation_id, user_id=user.id).first()
 
     if not annotation:
-        return jsonify({"error": "Annotation not found"}), 404
+        return jsonify({"error": str(t("api.err_annotation_not_found"))}), 404
 
     try:
         pair = Pair.query.get(annotation.pair_id)
@@ -604,4 +605,4 @@ def api_delete_annotation(annotation_id):
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Error deleting annotation")
-        return jsonify({"error": "Failed to delete"}), 500
+        return jsonify({"error": str(t("api.err_delete_failed"))}), 500

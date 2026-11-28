@@ -31,6 +31,13 @@ TRANSLATED_ENDPOINTS = frozenset({
     "forgot_username_page",
     "api_resend_confirmation",
     "i18n.set_language",
+    # Annotator: annotation page + the API it talks to
+    "annotate_page",
+    "annotate.api_pair_preview", "annotate.api_user_status", "annotate.api_user_target",
+    "annotate.api_pair_next", "annotate.api_pair_get", "annotate.api_pair_annotation",
+    "annotate.api_annotation_save", "annotate.api_annotation_skip", "annotate.api_progress",
+    "annotate.api_last_annotation", "annotate.api_annotation_history",
+    "annotate.api_get_annotation", "annotate.api_delete_annotation",
 })
 
 i18n_bp = Blueprint("i18n", __name__)

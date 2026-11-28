@@ -104,7 +104,9 @@ else:
 
 # Bilingual UI (English + Arabic). Off by default: the switcher only appears, and Arabic is only
 # served, when ARABIC_UI_ENABLED=true. Validates the catalogs and refuses to boot if they disagree.
-app.config["ARABIC_UI_ENABLED"] = os.getenv("ARABIC_UI_ENABLED", "false").lower() == "true"
+# Tolerant parsing: Railway values are often pasted with quotes or stray spaces ("true", true ).
+app.config["ARABIC_UI_ENABLED"] = os.getenv("ARABIC_UI_ENABLED", "").strip().strip("\"'").strip().lower() in ("true", "1", "yes", "on")
+app.logger.info("ARABIC_UI_ENABLED raw=%r -> %s", os.getenv("ARABIC_UI_ENABLED"), app.config["ARABIC_UI_ENABLED"])
 init_i18n(app)
 
 # Scheduler configuration (P4: Progress Notifications)

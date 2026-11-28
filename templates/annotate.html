@@ -257,5 +257,6 @@
 <script>
 const previewMode = {% if preview_mode %}true{% else %}false{% endif %};
 </script>
+<script src="{{ url_for('static', filename='js/fact_utils.js') }}"></script>
 <script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
 {% endblock %}

@@ -367,15 +367,6 @@ function renderPair(pair) {
     }
 }
 
-function highlightFacts(text) {
-    // Find <fact>...</fact> markers and highlight using CSS class (supports dark mode)
-    const escaped = escapeHtml(text);
-    return escaped.replace(
-        /&lt;fact&gt;(.*?)&lt;\/fact&gt;/gs,
-        '<span class="fact-highlight">$1</span>'
-    );
-}
-
 function clearForm() {
     document.querySelectorAll("input[name='label']").forEach((el) => (el.checked = false));
     document.getElementById("quote").value = "";
@@ -617,8 +608,4 @@ function toggleCollapsible(event) {
     content.classList.toggle("open");
 }
 
-function escapeHtml(text) {
-    const div = document.createElement("div");
-    div.textContent = text;
-    return div.innerHTML;
-}
+// escapeHtml() and highlightFacts() live in fact_utils.js (loaded before this file).

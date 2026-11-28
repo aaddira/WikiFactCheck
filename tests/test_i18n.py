@@ -311,6 +311,14 @@ class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
                 self.assert_clean(html, lang, f"{path} lang={lang}")
                 self.assertIn('value="Not Supported"', html)
 
+    def test_test_page_does_not_load_annotation_script(self):
+        # annotate.js asks the annotation API for the next pair on startup, which rejects unapproved users
+        # and used to put a red "Must be approved" banner on the qualification test.
+        uid = self.make_user("qt_noscript@example.com", "en", False)
+        html = self.login(uid).get("/test/post-login").get_data(as_text=True)
+        self.assertIn("fact_utils.js", html)
+        self.assertNotIn("annotate.js", html)
+
     def test_approved_page_both_languages(self):
         for lang in ("ar", "en"):
             uid = self.make_user(f"qa_{lang}@example.com", lang, True)

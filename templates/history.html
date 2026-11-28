@@ -99,6 +99,9 @@ async function loadAnnotationHistory() {
             return;
         }
 
+        // The loading placeholder is centered; the annotation cards are not.
+        listDiv.classList.remove('text-center', 'py-8');
+
         // Titles, passages, quotes and explanations are dataset/user text: escape everything before innerHTML.
         listDiv.innerHTML = annotations.map(ann => `
             <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 border-s-4 border-emerald-500">

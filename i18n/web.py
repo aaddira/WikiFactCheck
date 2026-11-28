@@ -148,21 +148,42 @@ def apply_lang_cookie(response, lang):
     return response
 
 
-@i18n_bp.route("/set-language/<lang>")
-def set_language(lang):
-    """Switch UI language. Persists to the user's profile when logged in."""
+def _switch_language(lang, target):
+    """Persist the language (profile when logged in, cookie always) and redirect to `target`."""
     from models import db
-    if lang not in catalog.SUPPORTED_LANGS:
-        return jsonify({"error": "Unsupported language"}), 400
-
     user = _request_user()
     if user is not None and not user.is_admin:
         user.language = lang
         db.session.commit()
-
-    target = request.args.get("next", "/")
     response = make_response(redirect(target if is_safe_next(target) else "/"))
     return apply_lang_cookie(response, lang)
+
+
+@i18n_bp.route("/set-language/<lang>")
+def set_language(lang):
+    """Switch UI language. Persists to the user's profile when logged in."""
+    if lang not in catalog.SUPPORTED_LANGS:
+        return jsonify({"error": "Unsupported language"}), 400
+    return _switch_language(lang, request.args.get("next", "/"))
+
+
+def _language_entry(lang_code, rest=""):
+    """Shareable language entry points: /ar and /en (also /ar/login, /ar/register, ...).
+
+    Sets the language, then lands on the same page without the prefix, so every link stays valid.
+    """
+    target = "/" + rest
+    if request.query_string:
+        target += "?" + request.query_string.decode("utf-8", "ignore")
+    return _switch_language(lang_code, target)
+
+
+# Literal prefixes only (one per supported language), so unknown paths keep their normal 404/405.
+for _code in catalog.SUPPORTED_LANGS:
+    i18n_bp.add_url_rule(f"/{_code}", endpoint=f"enter_{_code}", view_func=_language_entry,
+                         defaults={"lang_code": _code, "rest": ""}, strict_slashes=False)
+    i18n_bp.add_url_rule(f"/{_code}/<path:rest>", endpoint=f"enter_{_code}_path", view_func=_language_entry,
+                         defaults={"lang_code": _code})
 
 
 def init_i18n(app):

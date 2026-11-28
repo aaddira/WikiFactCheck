@@ -7,14 +7,11 @@ function getPreferredTheme() {
     if (stored === 'light' || stored === 'dark') {
         return stored;
     }
-    // Fall back to system preference
-    if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
-        return 'dark';
-    }
+    // Light is the default; the system preference is deliberately ignored.
     return 'light';
 }
 
-function applyTheme(theme) {
+function applyTheme(theme, persist = false) {
     const html = document.documentElement;
 
     if (theme === 'dark') {
@@ -25,7 +22,8 @@ function applyTheme(theme) {
         html.setAttribute('data-theme', 'light');
     }
 
-    localStorage.setItem('theme', theme);
+    // Persist only explicit choices, so the default can change without being frozen into old visits.
+    if (persist) localStorage.setItem('theme', theme);
 
     // Dispatch custom event for components to react (e.g., Chart.js)
     const event = new CustomEvent('themechange', { detail: { theme } });
@@ -35,7 +33,7 @@ function applyTheme(theme) {
 function toggleTheme() {
     const current = document.documentElement.getAttribute('data-theme') || 'light';
     const next = current === 'dark' ? 'light' : 'dark';
-    applyTheme(next);
+    applyTheme(next, true);
 }
 
 // Initialize on page load

@@ -65,6 +65,25 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class ClientKeyTests(unittest.TestCase):
+    """Keys used from JavaScript must live in a namespace that is shipped to the browser."""
+
+    def test_js_keys_are_shipped(self):
+        files = list(ROOT.glob("templates/*.html")) + list(ROOT.glob("static/js/*.js"))
+        bad = set()
+        for path in files:
+            text = path.read_text(encoding="utf-8", errors="replace")
+            for key in re.findall(r"""i18n(?:Plural)?\(\s*['"]([a-z_]+(?:\.[a-z_0-9]+)+)['"]""", text):
+                if not key.startswith(catalog.JS_PREFIXES):
+                    bad.add((path.name, key))
+        self.assertEqual(sorted(bad), [], "JS uses keys that are not shipped to the browser (rename into js.*)")
+
+    def test_labels_and_plurals_reach_the_browser(self):
+        shipped = catalog.js_catalog("ar")
+        self.assertIn("label.mixed", shipped)
+        self.assertIn("js.annotations.few", shipped)
+
+
 class WebTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -116,7 +135,7 @@ class WebTests(unittest.TestCase):
 
     def test_unconverted_pages_not_in_translated_set(self):
         from i18n.web import TRANSLATED_ENDPOINTS
-        self.assertNotIn("history_page", TRANSLATED_ENDPOINTS)  # update as pages are converted
+        self.assertNotIn("admin_page", TRANSLATED_ENDPOINTS)  # admin stays English
 
     def test_disabled_flag_serves_english_only(self):
         app = self.main.app
@@ -213,6 +232,37 @@ class AnnotatorWebTests(AnnotatorBase, unittest.TestCase):
         html = self.login(uid).get("/annotate").get_data(as_text=True)
         self.assertIn("window.I18N", html)
         self.assertIn("js.annotations.few", html)
+
+
+class AccountPagesTests(AnnotatorBase, unittest.TestCase):
+    """Dashboard, history and settings pages (+ settings API messages and language preferences)."""
+
+    def test_pages_both_languages(self):
+        for lang in ("ar", "en"):
+            uid = self.make_user(f"acct_{lang}@example.com", lang, True)
+            for path in ("/dashboard", "/history", "/settings"):
+                html = self.login(uid).get(path).get_data(as_text=True)
+                self.assert_clean(html, lang, f"{path} lang={lang}")
+
+    def test_settings_language_card_and_arabic_errors(self):
+        uid = self.make_user("acct_err@example.com", "ar", True)
+        c = self.login(uid)
+        r = c.post("/api/settings/email", json={"new_email": "not-an-email"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("صيغة البريد", r.get_json()["error"])
+        r = c.put("/api/settings/language", json={"email_language": "en"})
+        self.assertEqual(r.status_code, 200)
+        with self.main.app.app_context():
+            u = self.main.db.session.get(self.main.User, uid)
+            self.assertEqual((u.language, u.email_language), ("ar", "en"))  # independent preferences
+        self.assertEqual(c.put("/api/settings/language", json={"language": "fr"}).status_code, 400)
+
+    def test_ui_language_change_switches_pages(self):
+        uid = self.make_user("acct_switch@example.com", "en", True)
+        c = self.login(uid)
+        self.assertIn('lang="en"', c.get("/settings").get_data(as_text=True))
+        c.put("/api/settings/language", json={"language": "ar"})
+        self.assertIn('lang="ar" dir="rtl"', c.get("/settings").get_data(as_text=True))
 
 
 class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):

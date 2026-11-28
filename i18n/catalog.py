@@ -18,6 +18,7 @@ from markupsafe import Markup
 logger = logging.getLogger(__name__)
 
 SUPPORTED_LANGS = ("en", "ar")
+JS_PREFIXES = ("js.", "label.", "common.")  # catalog namespaces shipped to the browser as window.I18N
 DEFAULT_LANG = "en"
 RTL_LANGS = frozenset({"ar"})
 # Shown in the language switcher in their OWN script, never translated.
@@ -132,9 +133,9 @@ def format_date(dt, lang, with_time=False):
 
 
 def js_catalog(lang):
-    """Raw (unescaped) strings under the `js.` namespace for client-side use."""
+    """Raw (unescaped) strings the browser may need: the `js.` namespace plus the shared `label.` names."""
     lang = normalize_lang(lang)
-    return {k: v for k, v in load_catalogs()[lang].items() if k.startswith("js.")}
+    return {k: v for k, v in load_catalogs()[lang].items() if k.startswith(JS_PREFIXES)}
 
 
 def _split_plural(key):

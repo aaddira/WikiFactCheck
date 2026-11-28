@@ -1086,3 +1086,6 @@ html[dir="rtl"] .empty-state {
     unicode-bidi: isolate;
 }
 html[dir="rtl"] .passage-text-box .fact-check-note { text-align: start; }
+
+/* Values that are inherently LTR (emails, Latin usernames) still line up with the page's start edge in RTL. */
+html[dir="rtl"] .value-ltr { text-align: right; }

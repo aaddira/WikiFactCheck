@@ -41,6 +41,10 @@ TRANSLATED_ENDPOINTS = frozenset({
     # Qualification test: pages + API
     "test_post_login_page", "test_page", "test_results_page",
     "annotate.api_test_save_progress", "annotate.api_test_submit", "annotate.api_test_retake",
+    # Dashboard, history, settings (+ their APIs)
+    "dashboard_page", "history_page", "settings_page", "dashboard.api_results_leaderboard",
+    "settings.api_settings_profile", "settings.api_settings_profile_update", "settings.api_settings_email",
+    "settings.api_settings_language_get", "settings.api_settings_language_update", "settings.api_settings_target",
 })
 
 i18n_bp = Blueprint("i18n", __name__)

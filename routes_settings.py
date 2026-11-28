@@ -58,16 +58,16 @@ def api_settings_email():
 
     new_email = data.get("new_email", "").strip().lower()
     if not new_email:
-        return jsonify({"error": "Email is required"}), 400
+        return jsonify({"error": str(t("api.err_email_required"))}), 400
 
     # Basic email validation
     if "@" not in new_email or "." not in new_email:
-        return jsonify({"error": "Invalid email format"}), 400
+        return jsonify({"error": str(t("api.err_email_invalid"))}), 400
 
     # Check if email already exists (by another user)
     existing_user = User.query.filter_by(email=new_email).first()
     if existing_user and existing_user.id != user.id:
-        return jsonify({"error": "Email already in use"}), 409
+        return jsonify({"error": str(t("api.err_email_in_use"))}), 409
 
     try:
         user.email = new_email
@@ -77,7 +77,7 @@ def api_settings_email():
         return jsonify({"status": "success"}), 200
     except IntegrityError:
         db.session.rollback()
-        return jsonify({"error": "Email already in use"}), 409
+        return jsonify({"error": str(t("api.err_email_in_use"))}), 409
 
 
 @settings_bp.route("/language", methods=["GET"])
@@ -123,14 +123,14 @@ def api_settings_target():
 
     target = data.get("target")
     if target is None:
-        return jsonify({"error": "Target is required"}), 400
+        return jsonify({"error": str(t("api.err_target_required"))}), 400
 
     try:
         target = int(target)
         if target < 1:
-            return jsonify({"error": "Target must be at least 1"}), 400
+            return jsonify({"error": str(t("api.err_target_min"))}), 400
     except (ValueError, TypeError):
-        return jsonify({"error": "Invalid target value"}), 400
+        return jsonify({"error": str(t("api.err_target_invalid"))}), 400
 
     user.annotation_target = target
     db.session.commit()

@@ -152,8 +152,9 @@ class WebTests(unittest.TestCase):
             main.send_confirmation_email = orig
 
 
-class AnnotatorWebTests(unittest.TestCase):
-    """Logged-in annotator pages: render fully in the user's saved language, no leaks."""
+class AnnotatorBase:
+    """Helpers for logged-in annotator page tests (mixin: not collected on its own)."""
+    DATA_WORDS = set()  # English sample-content words that legitimately appear (Wikipedia text, URLs)
 
     @classmethod
     def setUpClass(cls):
@@ -182,10 +183,14 @@ class AnnotatorWebTests(unittest.TestCase):
         words = {w.lower() for w in re.findall(r"[A-Za-z]{3,}", visible_text(html))}
         if lang == "ar":
             self.assertIn('lang="ar" dir="rtl"', html, where)
-            self.assertEqual(sorted(words - LATIN_ALLOWED - {"english"}), [], f"English leaked into {where}")
+            self.assertEqual(sorted(words - LATIN_ALLOWED - self.DATA_WORDS - {"english"}), [], f"English leaked into {where}")
         else:
             self.assertIn('lang="en" dir="ltr"', html, where)
             self.assertFalse(ARABIC.search(visible_text(html).replace("العربية", "")), f"Arabic leaked into {where}")
+
+
+class AnnotatorWebTests(AnnotatorBase, unittest.TestCase):
+    """Annotation page + API."""
 
     def test_annotate_page_arabic_and_english(self):
         for approved in (True, False):  # full interface and read-only preview
@@ -208,6 +213,80 @@ class AnnotatorWebTests(unittest.TestCase):
         html = self.login(uid).get("/annotate").get_data(as_text=True)
         self.assertIn("window.I18N", html)
         self.assertIn("js.annotations.few", html)
+
+
+class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
+    """Qualification test, results and approved pages."""
+    DATA_WORDS = {"the", "red", "panda", "lives", "himalayas", "native", "eastern", "https", "example", "com", "redpanda"}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        main = cls.main
+        with main.app.app_context():
+            if not main.TestSampleSet.query.filter_by(name="qt-set").first():
+                ds = main.Dataset(name="qt-ds", is_active=False)
+                main.db.session.add(ds)
+                main.db.session.flush()
+                pair = main.Pair(dataset_id=ds.id, pair_id="qt1", article_title="Red panda", is_test_sample=True,
+                                 passage_text="The red panda lives in the Himalayas.",
+                                 passage_context="<fact>The red panda lives in the Himalayas.</fact>",
+                                 citation_raw_text="The red panda is native to the eastern Himalayas.",
+                                 citation_source_url="https://example.com/redpanda")
+                main.db.session.add(pair)
+                main.db.session.flush()
+                s = main.TestSampleSet(name="qt-set", is_active=True)
+                main.db.session.add(s)
+                main.db.session.flush()
+                main.db.session.add(main.TestSampleSetMembership(test_set_id=s.id, pair_id=pair.id, correct_label="Supported"))
+                main.db.session.commit()
+
+    def submitted_user(self, email, lang, approved):
+        import datetime as dt
+        uid = self.make_user(email, lang, approved)
+        with self.main.app.app_context():
+            u = self.main.db.session.get(self.main.User, uid)
+            u.test_submitted = True
+            u.test_submission_date = dt.datetime(2026, 9, 3, 20, 33)
+            u.test_approval_date = dt.datetime(2026, 9, 5, 9, 0) if approved else None
+            u.qualification_score = 4
+            self.main.db.session.commit()
+        return uid
+
+    def test_test_page_both_languages(self):
+        for lang in ("ar", "en"):
+            uid = self.make_user(f"qt_{lang}@example.com", lang, False)
+            for path in ("/test/post-login", "/test"):
+                html = self.login(uid).get(path).get_data(as_text=True)
+                self.assert_clean(html, lang, f"{path} lang={lang}")
+                self.assertIn('value="Not Supported"', html)
+
+    def test_approved_page_both_languages(self):
+        for lang in ("ar", "en"):
+            uid = self.make_user(f"qa_{lang}@example.com", lang, True)
+            html = self.login(uid).get("/test/post-login").get_data(as_text=True)
+            self.assert_clean(html, lang, f"approved page lang={lang}")
+
+    def test_results_page_localized_dates(self):
+        for approved in (False, True):
+            uid = self.submitted_user(f"qr_ar{int(approved)}@example.com", "ar", approved)
+            html = self.login(uid).get("/test/results" if not approved else "/test/results", follow_redirects=False)
+            if approved:
+                self.assertEqual(html.status_code, 302)  # approved users are redirected to /annotate
+                continue
+            text = html.get_data(as_text=True)
+            self.assert_clean(text, "ar", "/test/results ar")
+            self.assertIn("3 سبتمبر 2026 الساعة 8:33 م", text)
+        uid = self.submitted_user("qr_en@example.com", "en", False)
+        text = self.login(uid).get("/test/results").get_data(as_text=True)
+        self.assert_clean(text, "en", "/test/results en")
+        self.assertIn("September 3, 2026 at 8:33 PM", text)
+
+    def test_submit_api_errors_in_arabic(self):
+        uid = self.make_user("qs_ar@example.com", "ar", False)
+        r = self.login(uid).post("/api/test/submit", json={"answers": {}})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("لم تُقدَّم", r.get_json()["error"])
 
 
 class EmailTests(unittest.TestCase):

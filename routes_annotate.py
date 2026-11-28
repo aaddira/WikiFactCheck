@@ -333,7 +333,7 @@ def api_test_save_progress():
     answers = data.get("answers", {})  # {pair_id_str: {label, quote, explanation}, ...}
 
     if not answers:
-        return jsonify({"error": "No answers provided"}), 400
+        return jsonify({"error": str(t("api.err_no_answers"))}), 400
 
     # Use or create a batch ID for this test attempt
     batch_id = request.headers.get("X-Test-Batch-ID") or str(uuid.uuid4())
@@ -382,7 +382,7 @@ def api_test_save_progress():
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Error saving test answers")
-        error_msg = str(e) if current_app.debug else "An unexpected error occurred. Please try again."
+        error_msg = str(e) if current_app.debug else str(t("api.err_generic"))
         return jsonify({"error": error_msg}), 500
 
 
@@ -395,17 +395,17 @@ def api_test_submit():
     answers = data.get("answers", {})  # {pair_id_str: label, ...}
 
     if not answers:
-        return jsonify({"error": "No answers provided"}), 400
+        return jsonify({"error": str(t("api.err_no_answers"))}), 400
 
     # Get active test set - required
     active_set = TestSampleSet.query.filter_by(is_active=True).first()
     if not active_set:
-        return jsonify({"error": "No active qualification test. Please contact the administrator."}), 503
+        return jsonify({"error": str(t("api.err_no_active_test"))}), 503
 
     # Load test pairs and required labels
     memberships = TestSampleSetMembership.query.filter_by(test_set_id=active_set.id).all()
     if not memberships:
-        return jsonify({"error": "Qualification test is empty. Please contact the administrator."}), 503
+        return jsonify({"error": str(t("api.err_test_empty"))}), 503
 
     # Build lookup: pair_id -> membership (has correct_label)
     test_pairs_dict = {m.pair_id: m for m in memberships}
@@ -424,7 +424,7 @@ def api_test_submit():
         if extra:
             error_msg += f"Unexpected questions {sorted(extra)}. "
         current_app.logger.warning(f"Test validation failed for user {user.id}: {error_msg}")
-        return jsonify({"error": error_msg.strip()}), 400
+        return jsonify({"error": str(t("api.err_invalid_submission"))}), 400  # details stay in the log above
 
     # Grade the test
     batch_id = str(uuid.uuid4())
@@ -489,15 +489,15 @@ def api_test_submit():
             "score_pct": score_pct,
             "threshold_pct": threshold_pct,
             "passed": passed,
-            "message": "Your test has been submitted for review. The research team will notify you within 1-2 business days."
+            "message": str(t("api.msg_test_submitted"))
         })
 
     except Exception as e:
         db.session.rollback()
         current_app.logger.error(f"Error during test submission for user {user.id}: {str(e)}", exc_info=True)
-        return jsonify({"error": "Error processing submission. Please try again."}), 500
+        return jsonify({"error": str(t("api.err_processing_submission"))}), 500
         current_app.logger.exception("Error submitting test")
-        error_msg = str(e) if current_app.debug else "An unexpected error occurred. Please try again."
+        error_msg = str(e) if current_app.debug else str(t("api.err_generic"))
         return jsonify({"error": error_msg}), 500
 
 
@@ -520,7 +520,7 @@ def api_test_retake():
     except Exception as e:
         db.session.rollback()
         current_app.logger.exception("Error resetting test")
-        error_msg = str(e) if current_app.debug else "An unexpected error occurred. Please try again."
+        error_msg = str(e) if current_app.debug else str(t("api.err_generic"))
         return jsonify({"error": error_msg}), 500
 
 

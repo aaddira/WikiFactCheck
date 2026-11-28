@@ -117,6 +117,20 @@ def plural(key, n, lang, **params):
     return translate(f"{key}.{category}", lang, n=n, **params)
 
 
+def format_date(dt, lang, with_time=False):
+    """Localized date (and optionally time) from the catalog: 'September 3, 2026 at 8:33 PM' /
+    '3 سبتمبر 2026 الساعة 8:33 م'. Western digits in both languages. Returns '' for None."""
+    if dt is None:
+        return ""
+    date_text = translate("date.fmt", lang, day=dt.day, month=translate(f"date.month_{dt.month}", lang), year=dt.year)
+    if not with_time:
+        return date_text
+    hour12 = dt.hour % 12 or 12
+    time_text = translate("date.fmt_time", lang, hour=hour12, minute=f"{dt.minute:02d}",
+                          ampm=translate("date.pm" if dt.hour >= 12 else "date.am", lang))
+    return translate("date.fmt_datetime", lang, date=date_text, time=time_text)
+
+
 def js_catalog(lang):
     """Raw (unescaped) strings under the `js.` namespace for client-side use."""
     lang = normalize_lang(lang)
@@ -209,5 +223,7 @@ def check_script_purity():
 NEUTRAL_KEYS = frozenset({
     "common.brand",
     "common.email_placeholder",
+    "date.fmt",
+    "date.fmt_time",
     "register.username_placeholder_neutral",
 })

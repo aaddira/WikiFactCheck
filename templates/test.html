@@ -1,43 +1,42 @@
 {% extends "base.html" %}
 {% import "_fact_check_components.html" as components %}
 
-{% block title %}Qualification Test - WikiFactCheck{% endblock %}
+{% block title %}{{ t('qt.title') }}{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
     {% if preview_mode %}
-    <div class="bg-blue-50 dark:bg-blue-900 border-l-4 border-blue-400 p-6 mb-6">
-        <h3 class="text-lg font-semibold text-blue-800 dark:text-blue-100 mb-2">👁️ Preview Mode</h3>
-        <p class="text-blue-700 dark:text-blue-200 text-sm">You are viewing the qualification test as an admin. Users will see this when they take the test (form will be fully interactive for them).</p>
+    <div class="bg-blue-50 dark:bg-blue-900 border-s-4 border-blue-400 p-6 mb-6">
+        <h3 class="text-lg font-semibold text-blue-800 dark:text-blue-100 mb-2">{{ t('qt.preview_heading') }}</h3>
+        <p class="text-blue-700 dark:text-blue-200 text-sm">{{ t('qt.preview_text') }}</p>
     </div>
     {% endif %}
 
     <div class="bg-white rounded-lg shadow p-8 mb-6">
-        <h1 class="text-3xl font-bold mb-2">Qualification Test</h1>
+        <h1 class="text-3xl font-bold mb-2">{{ t('qt.heading') }}</h1>
         <p class="text-gray-600">
-            Please complete this qualification test to demonstrate your understanding of the fact-checking task.
-            You must pass to proceed with annotating the main dataset.
+            {{ t('qt.intro') }}
         </p>
     </div>
 
     <div id="status-container"></div>
 
     {% if not test_pairs %}
-    <div class="bg-yellow-50 dark:bg-yellow-900 border-l-4 border-yellow-400 p-6 max-w-4xl mx-auto">
-        <h3 class="text-lg font-semibold text-yellow-800 dark:text-yellow-100 mb-2">⚠️ No Test Samples Set Up Yet</h3>
+    <div class="bg-yellow-50 dark:bg-yellow-900 border-s-4 border-yellow-400 p-6 max-w-4xl mx-auto">
+        <h3 class="text-lg font-semibold text-yellow-800 dark:text-yellow-100 mb-2">{{ t('qt.no_samples_heading') }}</h3>
         <p class="text-yellow-700 dark:text-yellow-200 mb-4">
-            The admin hasn't created a qualification test yet. You can't proceed to annotation without passing the test.
+            {{ t('qt.no_samples_text') }}
         </p>
         <p class="text-yellow-700 dark:text-yellow-200 mb-4">
-            Please ask your admin to:
+            {{ t('qt.no_samples_ask') }}
         </p>
         <ol class="list-decimal list-inside text-yellow-700 dark:text-yellow-200 space-y-1 mb-6">
-            <li>Upload a dataset</li>
-            <li>Mark 5 sample pairs as test samples</li>
-            <li>Set the correct labels for each test sample</li>
+            <li>{{ t('qt.no_samples_step1') }}</li>
+            <li>{{ t('qt.no_samples_step2') }}</li>
+            <li>{{ t('qt.no_samples_step3') }}</li>
         </ol>
         <p class="text-yellow-600 dark:text-yellow-300 text-sm">
-            Once the test is set up, reload this page to begin.
+            {{ t('qt.no_samples_reload') }}
         </p>
     </div>
     {% else %}
@@ -48,80 +47,84 @@
             <div class="mb-6 bg-white rounded-lg shadow p-6">
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex-grow">
-                        <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">Question {{ loop.index }} of {{ test_pairs|length }}</div>
-                        <a href="https://en.wikipedia.org/wiki/{{ pair.article_title | replace(' ', '_') }}" target="_blank" class="text-3xl font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
+                        <div class="text-sm text-gray-600 dark:text-gray-400 mb-2">{{ t('qt.question_of', n=loop.index, total=test_pairs|length) }}</div>
+                        <a href="https://en.wikipedia.org/wiki/{{ pair.article_title | replace(' ', '_') }}" target="_blank" dir="auto" class="text-3xl font-bold text-emerald-600 dark:text-emerald-400 hover:underline">
                             {{ pair.article_title }}
                         </a>
                         <img src="{{ url_for('static', filename='images/wikipedia_logo.svg') }}" alt="Wikipedia" class="h-8 mt-2">
                     </div>
-                    <span class="text-xs text-gray-500 dark:text-gray-400">{{ pair.pair_id }}</span>
+                    <span class="text-xs text-gray-500 dark:text-gray-400" dir="ltr">{{ pair.pair_id }}</span>
                 </div>
             </div>
 
             <!-- Pair content (read-only in test mode) -->
             <div class="bg-white rounded-lg shadow">
                 <div class="grid grid-cols-2 gap-0">
-                    <!-- Left panel: Passage -->
-                    <div class="p-6 border-r border-gray-200 dark:border-gray-600">
-                        <div class="font-semibold text-sm mb-3 text-gray-700 dark:text-gray-300">Passage to Evaluate</div>
+                    <!-- Passage -->
+                    <div class="p-6 border-e border-gray-200 dark:border-gray-600">
+                        <div class="font-semibold text-sm mb-3 text-gray-700 dark:text-gray-300">{{ t('fc.passage_title') }}</div>
 
                         <!-- Fact highlighting instruction - shared component -->
                         <div style="margin-bottom: 12px;">{{ components.fact_check_note() }}</div>
 
-                        <div class="bg-emerald-50 border-l-4 border-emerald-500 p-4 rounded text-sm passage-text-box overflow-y-auto" data-passage-id="{{ pair.id }}" style="max-height: 350px;">
+                        <div class="bg-emerald-50 border-s-4 border-emerald-500 p-4 rounded text-sm passage-text-box overflow-y-auto" data-passage-id="{{ pair.id }}" style="max-height: 350px;">
                             {{ pair.passage_text }}
                         </div>
                     </div>
 
-                    <!-- Right panel: Citation -->
+                    <!-- Citation -->
                     <div class="p-6 flex flex-col">
-                        <div class="font-semibold text-sm mb-3 text-gray-700 dark:text-gray-300">Citation Text (Reference)</div>
+                        <div class="font-semibold text-sm mb-3 text-gray-700 dark:text-gray-300">{{ t('fc.citation_title') }}</div>
 
                         <!-- Citation URL (shown first) -->
                         {% if pair.citation_source_url %}
                         <div class="mb-4">
-                            <div class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">Citation Source</div>
+                            <div class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">{{ t('fc.citation_source') }}</div>
                             <a href="{{ pair.citation_source_url }}" target="_blank" rel="noopener noreferrer" class="text-emerald-600 hover:text-emerald-700 font-semibold text-sm break-all">
-                                View Source
+                                {{ t('fc.view_source') }}
                             </a>
-                            <div class="text-xs text-gray-500 mt-1 break-all">{{ pair.citation_source_url }}</div>
+                            <div class="text-xs text-gray-500 mt-1 break-all" dir="ltr">{{ pair.citation_source_url }}</div>
                         </div>
                         {% endif %}
 
-                        <!-- Citation text -->
+                        <!-- Citation text (English source text -> stays LTR) -->
                         <div class="flex-grow">
-                            <div class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">Full Citation Text</div>
-                            <div class="bg-green-50 border-l-4 border-green-500 p-4 rounded text-sm overflow-y-auto" style="max-height: 350px;">
-                                <p class="whitespace-pre-wrap">{{ pair.citation_raw_text if pair.citation_raw_text else "No text available" }}</p>
+                            <div class="text-xs font-semibold text-gray-600 dark:text-gray-400 mb-2">{{ t('qt.full_citation_text') }}</div>
+                            <div class="bg-green-50 border-s-4 border-green-500 p-4 rounded text-sm overflow-y-auto wiki-content" style="max-height: 350px;">
+                                {% if pair.citation_raw_text %}
+                                <p class="whitespace-pre-wrap">{{ pair.citation_raw_text }}</p>
+                                {% else %}
+                                <p class="whitespace-pre-wrap" style="direction: inherit;">{{ t('qt.no_text') }}</p>
+                                {% endif %}
                             </div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Label selection -->
+            <!-- Label selection. Radio `value`s are the stored English labels; only the text is translated. -->
             <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6 mt-6">
-                <label class="block font-semibold text-sm mb-4 text-gray-700 dark:text-gray-300">Your Fact-Check Decision</label>
+                <label class="block font-semibold text-sm mb-4 text-gray-700 dark:text-gray-300">{{ t('qt.your_decision') }}</label>
                 <div class="space-y-3">
                     <div>
                         <input type="radio" id="q{{ pair.id }}-supported" name="answer_{{ pair.id }}" value="Supported" required>
-                        <label for="q{{ pair.id }}-supported" class="ml-2 text-sm">✅ <strong>Supported</strong> — All claims are correctly grounded in the source</label>
+                        <label for="q{{ pair.id }}-supported" class="ms-2 text-sm">✅ <strong>{{ t('label.supported') }}</strong> — {{ t('qt.opt_supported') }}</label>
                     </div>
                     <div>
                         <input type="radio" id="q{{ pair.id }}-not-supported" name="answer_{{ pair.id }}" value="Not Supported">
-                        <label for="q{{ pair.id }}-not-supported" class="ml-2 text-sm">❌ <strong>Not Supported</strong> — Claims are missing from or contradicted by the source</label>
+                        <label for="q{{ pair.id }}-not-supported" class="ms-2 text-sm">❌ <strong>{{ t('label.not_supported') }}</strong> — {{ t('qt.opt_not_supported') }}</label>
                     </div>
                     <div>
                         <input type="radio" id="q{{ pair.id }}-mixed" name="answer_{{ pair.id }}" value="Mixed">
-                        <label for="q{{ pair.id }}-mixed" class="ml-2 text-sm">⚠️ <strong>Mixed</strong> — Some parts supported, others not</label>
+                        <label for="q{{ pair.id }}-mixed" class="ms-2 text-sm">⚠️ <strong>{{ t('label.mixed') }}</strong> — {{ t('qt.opt_mixed') }}</label>
                     </div>
                     <div>
                         <input type="radio" id="q{{ pair.id }}-unverifiable" name="answer_{{ pair.id }}" value="Unverifiable">
-                        <label for="q{{ pair.id }}-unverifiable" class="ml-2 text-sm">🔍 <strong>Unverifiable</strong> — Claim itself is unverifiable (opinion, subjective)</label>
+                        <label for="q{{ pair.id }}-unverifiable" class="ms-2 text-sm">🔍 <strong>{{ t('label.unverifiable') }}</strong> — {{ t('qt.opt_unverifiable') }}</label>
                     </div>
                     <div>
                         <input type="radio" id="q{{ pair.id }}-source-link-error" name="answer_{{ pair.id }}" value="Source link error">
-                        <label for="q{{ pair.id }}-source-link-error" class="ml-2 text-sm">🔗 <strong>Source Link Error</strong> — URL is broken or leads to unrelated content</label>
+                        <label for="q{{ pair.id }}-source-link-error" class="ms-2 text-sm">🔗 <strong>{{ t('label.source_link_error') }}</strong> — {{ t('qt.opt_source_link_error') }}</label>
                     </div>
                 </div>
             </div>
@@ -132,11 +135,11 @@
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
             <button
                 type="button"
-                onclick="{% if not preview_mode %}submitTest(){% else %}alert('This is preview mode. Users will submit the test here.'){% endif %}"
+                {% if not preview_mode %}onclick="submitTest()"{% else %}data-alert="{{ t('qt.preview_alert') }}" onclick="alert(this.dataset.alert)"{% endif %}
                 class="w-full bg-emerald-600 dark:bg-emerald-600 text-white py-3 rounded-lg font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-500 transition"
                 {% if preview_mode %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}
             >
-                {% if preview_mode %}Submit Test (Preview - Disabled){% else %}Submit Test{% endif %}
+                {% if preview_mode %}{{ t('qt.submit_preview') }}{% else %}{{ t('qt.submit') }}{% endif %}
             </button>
         </div>
     </form>
@@ -145,10 +148,10 @@
     <!-- Results (shown after submission) -->
     <div id="resultsContainer" class="hidden">
         <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-8">
-            <h2 class="text-2xl font-bold mb-4 dark:text-white">Test Results</h2>
+            <h2 class="text-2xl font-bold mb-4 dark:text-white">{{ t('qt.results_heading') }}</h2>
 
             <div id="scoreSection" class="mb-6 p-6 rounded-lg" style="">
-                <div class="text-5xl font-bold mb-2 dark:text-white" id="scoreDisplay">—</div>
+                <div class="text-5xl font-bold mb-2 dark:text-white" id="scoreDisplay" dir="ltr" style="text-align: start;">—</div>
                 <div class="text-xl mb-4 dark:text-white" id="scoreMessage">—</div>
                 <p class="text-gray-600 dark:text-gray-300" id="scoreDetails">—</p>
             </div>
@@ -158,13 +161,15 @@
                     onclick="location.reload()"
                     class="flex-1 bg-emerald-600 dark:bg-emerald-600 text-white py-2 rounded-lg font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-500 transition"
                 >
-                    Retake Test
+                    {{ t('qt.retake') }}
                 </button>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script src="{{ url_for('static', filename='js/annotate.js') }}"></script>
 <script>
 // Format passages to highlight <fact> tags (matches annotate.html)
@@ -198,7 +203,7 @@ async function submitTest() {
     const expectedCount = radioGroups.size;
 
     if (Object.keys(answers).length !== expectedCount) {
-        showStatus("error", `Please answer all ${expectedCount} questions before submitting`);
+        showStatus("error", i18n("js.qt_answer_all", { n: expectedCount }));
         return;
     }
 
@@ -212,14 +217,14 @@ async function submitTest() {
         const data = await response.json();
 
         if (!response.ok) {
-            showStatus("error", "Error submitting test");
+            showStatus("error", data.error || i18n("js.qt_submit_error"));
             return;
         }
 
         // Show results
         showResults(data);
     } catch (error) {
-        showStatus("error", `Error: ${error.message}`);
+        showStatus("error", i18n("js.error_prefix", { msg: error.message }));
     }
 }
 
@@ -232,17 +237,17 @@ function showResults(data) {
 
     if (passed) {
         scoreSection.style.background = "#dcfce7";
-        scoreSection.style.borderLeft = "4px solid #22c55e";
+        scoreSection.style.borderInlineStart = "4px solid #22c55e";
     } else {
         scoreSection.style.background = "#fee2e2";
-        scoreSection.style.borderLeft = "4px solid #ef4444";
+        scoreSection.style.borderInlineStart = "4px solid #ef4444";
     }
 
     document.getElementById("scoreDisplay").textContent = `${data.score}/${data.total}`;
-    document.getElementById("scoreMessage").textContent = passed ? "✓ You Passed!" : "✗ You Did Not Pass";
-    document.getElementById("scoreDetails").innerHTML = passed
-        ? "Congratulations! You may now proceed to annotate the main dataset. You will be redirected shortly..."
-        : `You scored ${data.score_pct}%. The passing threshold is ${data.threshold_pct}%. You can retake the test.`;
+    document.getElementById("scoreMessage").textContent = passed ? i18n("js.qt_passed") : i18n("js.qt_failed");
+    document.getElementById("scoreDetails").textContent = passed
+        ? i18n("js.qt_passed_details")
+        : i18n("js.qt_failed_details", { pct: data.score_pct, threshold: data.threshold_pct });
 
     if (passed) {
         setTimeout(() => {

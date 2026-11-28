@@ -1,50 +1,50 @@
 {% extends "base.html" %}
 
-{% block title %}Test Results - WikiFactCheck{% endblock %}
+{% block title %}{{ t('qr.title') }}{% endblock %}
 
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-6">
     <!-- Status card -->
     <div class="bg-white rounded-lg shadow-md p-8 mb-6">
-        <h1 class="text-3xl font-bold mb-4">Test Submission Status</h1>
+        <h1 class="text-3xl font-bold mb-4">{{ t('qr.heading') }}</h1>
 
         {% if user.test_approved_by_admin %}
-        <div class="bg-green-50 border-l-4 border-green-500 p-6 rounded-lg mb-6">
-            <div class="text-lg font-semibold text-green-900 mb-2">✓ Approved for Contribution</div>
+        <div class="bg-green-50 border-s-4 border-green-500 p-6 rounded-lg mb-6">
+            <div class="text-lg font-semibold text-green-900 mb-2">{{ t('qr.approved_heading') }}</div>
             <div class="text-green-900 space-y-2">
                 <p>
-                    Congratulations! Your test submission has been approved by our research team. You are now qualified to participate as a contributor. You will receive $3 per annotation completed, subject to the terms outlined in the research participation agreement you'll receive shortly.
+                    {{ t('qr.approved_text') }}
                 </p>
                 <p class="font-semibold">
-                    Your assessment score: <span class="text-2xl">{{ user.qualification_score }}/5</span>
+                    {{ t('qr.score_label') }} <span class="text-2xl" dir="ltr">{{ user.qualification_score }}/5</span>
                 </p>
                 <p class="text-sm">
-                    Approved on: {{ user.test_approval_date.strftime('%B %d, %Y') if user.test_approval_date else 'Recently' }}
+                    {{ t('qr.approved_on', date=(user.test_approval_date|loc_date) if user.test_approval_date else t('common.recently')) }}
                 </p>
             </div>
         </div>
 
         <div class="flex gap-4">
             <a href="{{ url_for('annotate_page') }}" class="flex-1 bg-emerald-600 text-white py-3 rounded-lg font-semibold hover:bg-emerald-700 transition text-center">
-                Start Annotating →
+                {{ t('common.start_annotating_arrow') }}
             </a>
         </div>
 
         {% else %}
-        <div class="bg-yellow-50 border-l-4 border-yellow-500 p-6 rounded-lg mb-6">
-            <div class="text-lg font-semibold text-yellow-900 mb-2">⏳ Under Review</div>
+        <div class="bg-yellow-50 border-s-4 border-yellow-500 p-6 rounded-lg mb-6">
+            <div class="text-lg font-semibold text-yellow-900 mb-2">{{ t('qr.under_review') }}</div>
             <div class="text-yellow-900 space-y-2">
                 <p>
-                    Thank you for your submission! Our research team is currently evaluating your responses to ensure consistency with our annotation protocol.
+                    {{ t('qr.under_text') }}
                 </p>
                 <p>
-                    <strong>Expected decision timeline:</strong> 1-2 business days
+                    {{ t('qr.timeline') }}
                 </p>
                 <p class="text-sm">
-                    Submitted on: {{ user.test_submission_date.strftime('%B %d, %Y at %I:%M %p') if user.test_submission_date else 'Recently' }}
+                    {{ t('qr.submitted_on', when=(user.test_submission_date|loc_datetime) if user.test_submission_date else t('common.recently')) }}
                 </p>
                 <p class="text-xs text-yellow-800 mt-3 bg-yellow-100 p-2 rounded">
-                    We will contact you via email with the review outcome. Please check your inbox and spam folder for our correspondence.
+                    {{ t('qr.email_note') }}
                 </p>
             </div>
         </div>
@@ -54,34 +54,34 @@
 
     <!-- Test details -->
     <div class="bg-white rounded-lg shadow-md p-8">
-        <h2 class="text-2xl font-bold mb-4">Test Details</h2>
+        <h2 class="text-2xl font-bold mb-4">{{ t('qr.details_heading') }}</h2>
 
         <div class="space-y-4 mb-6">
             <div class="border-b pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Submission Status</label>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.submission_status') }}</label>
                 <div class="text-gray-900">
                     {% if user.test_submitted %}
                         <span class="inline-block bg-emerald-100 text-emerald-900 px-3 py-1 rounded-full text-sm font-semibold">
-                            ✓ Submitted
+                            {{ t('qr.submitted') }}
                         </span>
                     {% else %}
                         <span class="inline-block bg-yellow-100 text-yellow-900 px-3 py-1 rounded-full text-sm font-semibold">
-                            Pending Submission
+                            {{ t('qr.pending_submission') }}
                         </span>
                     {% endif %}
                 </div>
             </div>
 
             <div class="border-b pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Approval Status</label>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.approval_status') }}</label>
                 <div class="text-gray-900">
                     {% if user.test_approved_by_admin %}
                         <span class="inline-block bg-green-100 text-green-900 px-3 py-1 rounded-full text-sm font-semibold">
-                            ✓ Approved by Admin
+                            {{ t('qr.approved_by_admin') }}
                         </span>
                     {% else %}
                         <span class="inline-block bg-gray-100 text-gray-900 px-3 py-1 rounded-full text-sm font-semibold">
-                            Awaiting Review
+                            {{ t('qr.awaiting_review') }}
                         </span>
                     {% endif %}
                 </div>
@@ -89,17 +89,17 @@
 
             {% if user.qualification_score %}
             <div class="border-b pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Your Score</label>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.your_score') }}</label>
                 <div class="text-gray-900 text-lg">
-                    {{ user.qualification_score }} / 5 correct
+                    {{ t('qr.score_correct', score=user.qualification_score) }}
                 </div>
             </div>
             {% endif %}
 
             <div class="pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">Important Note</label>
+                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.important_note') }}</label>
                 <p class="text-gray-900 text-sm">
-                    In addition to your score, our research team will manually review the explanations you provided to ensure you understand the task correctly. This is why approval may take 1-2 business days.
+                    {{ t('qr.note_text') }}
                 </p>
             </div>
         </div>
@@ -110,21 +110,21 @@
                 onclick="goHome()"
                 class="flex-1 bg-gray-300 text-gray-900 py-2 rounded-lg font-semibold hover:bg-gray-400 transition"
             >
-                Return Home
+                {{ t('common.return_home') }}
             </button>
             {% if not user.test_approved_by_admin %}
             <button
                 onclick="confirmRetake()"
                 class="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
             >
-                Retake Test
+                {{ t('qt.retake') }}
             </button>
             {% endif %}
         </div>
 
         {% if not user.test_approved_by_admin %}
         <p class="text-xs text-gray-600 mt-4 text-center">
-            ⚠️ If you retake the test, your previous submission will be replaced.
+            {{ t('qr.retake_warning') }}
         </p>
         {% endif %}
     </div>
@@ -133,27 +133,29 @@
 <!-- Retake confirmation modal -->
 <div id="retakeModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
     <div class="bg-white rounded-lg shadow-lg p-8 max-w-md">
-        <h3 class="text-xl font-bold text-gray-900 mb-4">Retake the Test?</h3>
+        <h3 class="text-xl font-bold text-gray-900 mb-4">{{ t('qr.modal_title') }}</h3>
         <p class="text-gray-600 mb-6">
-            <strong>⚠️ Warning:</strong> If you retake the test, your current submission will be replaced and the research team will review your new submission instead. This will extend your approval timeline.
+            {{ t('qr.modal_warning') }}
         </p>
         <div class="flex gap-4">
             <button
                 onclick="closeModal()"
                 class="flex-1 bg-gray-300 text-gray-900 py-2 rounded-lg font-semibold hover:bg-gray-400 transition"
             >
-                Cancel
+                {{ t('common.cancel') }}
             </button>
             <button
                 onclick="retakeTest()"
                 class="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
             >
-                Yes, Retake
+                {{ t('qr.yes_retake') }}
             </button>
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
 <script>
     function confirmRetake() {
         document.getElementById("retakeModal").classList.remove("hidden");
@@ -170,7 +172,7 @@
             .then(() => {
                 window.location.href = "{{ url_for('test_post_login_page') }}";
             })
-            .catch(err => alert("Error: " + err.message));
+            .catch(err => alert(i18n("js.error_prefix", { msg: err.message })));
     }
 
     function goHome() {

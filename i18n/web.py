@@ -38,6 +38,9 @@ TRANSLATED_ENDPOINTS = frozenset({
     "annotate.api_annotation_save", "annotate.api_annotation_skip", "annotate.api_progress",
     "annotate.api_last_annotation", "annotate.api_annotation_history",
     "annotate.api_get_annotation", "annotate.api_delete_annotation",
+    # Qualification test: pages + API
+    "test_post_login_page", "test_page", "test_results_page",
+    "annotate.api_test_save_progress", "annotate.api_test_submit", "annotate.api_test_retake",
 })
 
 i18n_bp = Blueprint("i18n", __name__)
@@ -168,5 +171,7 @@ def init_i18n(app):
 
     app.config.setdefault("ARABIC_UI_ENABLED", False)
     app.jinja_env.globals.update(t=t, tn=tn)  # globals so imported macros can call them too
+    app.jinja_env.filters["loc_date"] = lambda dt: catalog.format_date(dt, current_lang())
+    app.jinja_env.filters["loc_datetime"] = lambda dt: catalog.format_date(dt, current_lang(), with_time=True)
     app.context_processor(template_context)
     app.register_blueprint(i18n_bp)

@@ -223,7 +223,7 @@ class AnnotatorWebTests(AnnotatorBase, unittest.TestCase):
         uid = self.make_user("unapproved_ar@example.com", "ar", False)
         r = self.login(uid).get("/api/pair/next")
         self.assertEqual(r.status_code, 403)
-        self.assertIn("يجب أن يوافق المشرف", r.get_json()["error"])
+        self.assertIn("يجب أن يقبلك المشرف", r.get_json()["error"])
         uid = self.make_user("unapproved_en@example.com", "en", False)
         self.assertEqual(self.login(uid).get("/api/pair/next").get_json()["error"], "Must be approved by admin to annotate")
 

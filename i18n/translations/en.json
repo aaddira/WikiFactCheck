@@ -424,5 +424,6 @@
   "api.err_target_required": "Target is required",
   "api.err_target_invalid": "Invalid target value",
   "api.err_unauthorized": "Unauthorized",
-  "api.err_server": "Internal server error"
+  "api.err_server": "Internal server error",
+  "landing.intro": "WikiFactCheck is a platform from the Arabic Wikipedia community that aims to test a new tool enabling the encyclopedia's editors to verify the accuracy of its sources with the help of artificial intelligence. In the current pilot phase, we are inviting annotators from the community, for a modest payment, to read a passage quoted from an Arabic Wikipedia article and compare it with the source that the passage cites. The annotator then decides whether the source is correct, explaining why it supports or contradicts what the article says. We will compare the results of this annotation with the output of the AI tool to evaluate its accuracy and whether it can be launched as a tool for checking sources on Arabic Wikipedia. All annotators must complete a short test before starting work."
 }

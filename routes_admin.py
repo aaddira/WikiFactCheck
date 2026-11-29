@@ -29,6 +29,7 @@ def api_dataset_list():
             "description": d.description,
             "citation_type": d.citation_type,
             "language": d.language,
+            "is_qualification": Pair.query.filter_by(dataset_id=d.id, is_test_sample=True).count() > 0,
             "is_active": d.is_active,
             "sample_count": d.sample_count,
             "created_at": d.created_at.isoformat() if d.created_at else None,
@@ -45,6 +46,7 @@ def api_dataset_upload():
     name = request.form.get("name", "").strip()
     citation_type = request.form.get("citation_type", "JOURNAL").upper()
     language = request.form.get("language", "en").strip().lower()
+    qualification = request.form.get("purpose", "annotation") == "qualification"
     file = request.files.get("file")
 
     if not name:
@@ -57,7 +59,9 @@ def api_dataset_upload():
         return jsonify({"error": "Invalid language. Must be en or ar"}), 400
 
     # Create dataset
-    dataset = Dataset(name=name, citation_type=citation_type, language=language, is_active=True, created_by_user_id=user.id)
+    dataset = Dataset(name=name, citation_type=citation_type, language=language,
+                      is_active=not qualification,   # qualification data is never served to annotators
+                      created_by_user_id=user.id)
     db.session.add(dataset)
     db.session.commit()
 
@@ -69,7 +73,7 @@ def api_dataset_upload():
             tmp.write(file_content)
             tmp_path = tmp.name
 
-        result = parse_jsonl_file(tmp_path, dataset, citation_type=citation_type)
+        result = parse_jsonl_file(tmp_path, dataset, citation_type=citation_type, qualification=qualification)
 
         import os
         os.unlink(tmp_path)
@@ -85,6 +89,8 @@ def api_dataset_upload():
                 "name": name,
                 "citation_type": citation_type,
                 "language": language,
+                "purpose": "qualification" if qualification else "annotation",
+                "skipped_qualification_leak": result["skipped_qualification_leak"],
                 "loaded": result["loaded"],
                 "skipped_duplicates": result["skipped_duplicates"]
             })
@@ -95,6 +101,8 @@ def api_dataset_upload():
             "dataset_id": dataset.id,
             "citation_type": citation_type,
             "language": language,
+            "purpose": "qualification" if qualification else "annotation",
+            "skipped_qualification_leak": result["skipped_qualification_leak"],
             "loaded": result["loaded"],
             "skipped_duplicates": result["skipped_duplicates"],
             "errors": result["errors"][:10],  # Return first 10 errors
@@ -104,6 +112,40 @@ def api_dataset_upload():
         db.session.delete(dataset)
         db.session.commit()
         return jsonify({"error": str(e)}), 400
+
+
+@admin_bp.route("/dataset/<int:dataset_id>/create-test-set", methods=["POST"])
+@admin_required
+def api_dataset_create_test_set(dataset_id):
+    """Build a qualification test set from a qualification dataset (every pair with its correct_label), optionally activate it."""
+    admin = g.user
+    dataset = Dataset.query.get(dataset_id)
+    if not dataset:
+        return jsonify({"error": "Dataset not found"}), 404
+    data = request.get_json() or {}
+    name = (data.get("name") or "").strip() or f"{dataset.name} (qualification)"
+    pairs = Pair.query.filter_by(dataset_id=dataset_id, is_test_sample=True).all()
+    if not pairs or any(not p.correct_label for p in pairs):
+        return jsonify({"error": "Dataset has no qualification pairs with correct labels"}), 400
+    if TestSampleSet.query.filter_by(name=name).first():
+        return jsonify({"error": f"Test set '{name}' already exists"}), 400
+
+    test_set = TestSampleSet(name=name, description=f"From dataset '{dataset.name}'", language=dataset.language,
+                             sample_count=len(pairs), created_by_user_id=admin.id)
+    db.session.add(test_set)
+    db.session.flush()
+    for p in pairs:
+        db.session.add(TestSampleSetMembership(test_set_id=test_set.id, pair_id=p.id, correct_label=p.correct_label))
+    activate = bool(data.get("activate", True))
+    if activate:
+        test_set.activate()
+    AuditLog.record(action="test_set_create", actor_user_id=admin.id, actor_email=admin.email, target_type="TestSampleSet",
+                    target_id=str(test_set.id),
+                    details=json.dumps({"name": name, "count": len(pairs), "language": dataset.language,
+                                        "from_dataset": dataset_id, "activated": activate}))
+    db.session.commit()
+    return jsonify({"status": "created", "test_set_id": test_set.id, "name": name,
+                    "sample_count": len(pairs), "language": dataset.language, "is_active": test_set.is_active}), 201
 
 
 @admin_bp.route("/dataset/<int:dataset_id>", methods=["PUT"])

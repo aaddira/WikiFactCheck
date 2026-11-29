@@ -4,6 +4,7 @@ Covers: catalog consistency, every referenced key exists, no English leaking int
 pages (and no Arabic into English ones), RTL attributes, account language defaults, and that each
 email is rendered entirely in one language.
 """
+import json
 import os
 import re
 import sys
@@ -536,3 +537,79 @@ class DataLanguageSeparationTests(AnnotatorBase, unittest.TestCase):
         html = c.get("/admin/preview-test?lang=ar").get_data(as_text=True)
         self.assertIn("الباندا الحمراء", html)
         self.assertNotIn("Red panda", html)
+
+
+class QualificationLeakageTests(AnnotatorBase, unittest.TestCase):
+    """Qualification pairs are test-only: never served to annotators, and re-uploading them as annotator data is refused."""
+
+    @staticmethod
+    def jsonl(rows):
+        path = Path(tempfile.mkdtemp()) / "d.jsonl"
+        path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+        return str(path)
+
+    def test_qualification_flow_and_leak_guard(self):
+        main = self.main
+        qual_row = {"pair_id": "qx1", "article_title": "اختبار", "passage_text": "جملة اختبار التأهيل الخاصة بالمعيار.",
+                    "passage_context": "<fact>جملة اختبار التأهيل الخاصة بالمعيار.</fact>", "citation_raw_text": "نص المصدر",
+                    "citation_url": "https://example.com/qual-source", "correct_label": "Unverifiable"}
+        normal_row = {"pair_id": "nx1", "article_title": "عادي", "passage_text": "جملة عادية للتدقيق العادي.",
+                      "passage_context": "<fact>جملة عادية للتدقيق العادي.</fact>", "citation_raw_text": "نص",
+                      "citation_url": "https://example.com/normal"}
+        with main.app.app_context():
+            qds = main.Dataset(name="qual-ds", language="ar", is_active=False)
+            main.db.session.add(qds); main.db.session.commit()
+            res = main.parse_jsonl_file(self.jsonl([qual_row]), qds, citation_type="WEB", qualification=True)
+            self.assertEqual((res["loaded"], res["errors"]), (1, []))
+            bad = main.parse_jsonl_file(self.jsonl([{**qual_row, "pair_id": "qx2", "correct_label": None}]), qds, qualification=True)
+            self.assertEqual(bad["loaded"], 0)                                   # label is mandatory
+            qpair = main.Pair.query.filter_by(pair_id="qx1").one()
+            self.assertTrue(qpair.is_test_sample)
+            self.assertEqual(qpair.correct_label, "Unverifiable")
+
+            # annotator upload: a renumbered copy with the same passage, and one with the same URL, are both refused
+            ads = main.Dataset(name="ann-ds", language="ar", is_active=True)
+            main.db.session.add(ads); main.db.session.commit()
+            dup_passage = {**qual_row, "pair_id": "zz1", "citation_url": "https://example.com/other", "passage_text": "جملة  اختبار التأهيل الخاصة، بالمعيار!"}
+            dup_url = {**normal_row, "pair_id": "zz2", "citation_url": "https://example.com/qual-source"}
+            res = main.parse_jsonl_file(self.jsonl([dup_passage, dup_url, normal_row]), ads, citation_type="WEB")
+            self.assertEqual((res["loaded"], res["skipped_qualification_leak"]), (1, 2))
+            self.assertIsNone(main.Pair.query.filter_by(pair_id="zz1").first())
+
+            # never served: not in the assignment queue, not in the public preview
+            uid = self.make_user("qual_leak@example.com", "ar", True)
+            from assignment import get_next_pair
+            for _ in range(5):
+                got = get_next_pair(uid, lang="ar")["pair"]
+                if got:
+                    self.assertNotEqual(got.pair_id, "qx1")
+                    main.Claim.query.filter_by(pair_id=got.id).delete(); main.db.session.commit()
+            qid = qdsid = qds.id
+        for _ in range(10):
+            pair = self.client_ar().get("/api/pair/preview").get_json()["pair"]
+            self.assertTrue(pair is None or pair["pair_id"] != "qx1")
+
+        # admin builds + activates the Arabic test set straight from the qualification dataset
+        c = self.main.app.test_client()
+        with c.session_transaction() as s:
+            s["admin_authenticated"] = True
+            with main.app.app_context():
+                admin = main.User.query.filter_by(email="admin@system.internal").first()
+                if not admin:
+                    admin = main.User(email="admin@system.internal", is_admin=True)
+                    main.db.session.add(admin); main.db.session.commit()
+                s["user_id"] = admin.id
+        r = c.post(f"/admin/dataset/{qdsid}/create-test-set", json={"name": "ar-qual-v1", "activate": True})
+        self.assertEqual(r.status_code, 201, r.get_data(as_text=True))
+        self.assertEqual((r.get_json()["language"], r.get_json()["is_active"], r.get_json()["sample_count"]), ("ar", True, 1))
+        html = self.login(self.make_user("qual_taker@example.com", "ar", False)).get("/test").get_data(as_text=True)
+        self.assertIn("جملة اختبار التأهيل", html)
+        with main.app.app_context():                                             # leave the shared DB as the other tests expect
+            main.TestSampleSet.query.filter_by(name="ar-qual-v1").first().is_active = False
+            main.TestSampleSet.query.filter_by(name="qt-set-ar").first().activate()
+            main.db.session.commit()
+
+    def client_ar(self):
+        c = self.main.app.test_client()
+        c.set_cookie("lang", "ar")
+        return c

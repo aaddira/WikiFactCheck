@@ -251,6 +251,13 @@
                     </select>
                 </div>
                 <div class="mb-4">
+                    <label class="block font-semibold mb-2">Purpose</label>
+                    <select name="purpose" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500">
+                        <option value="annotation">Annotator dataset (served to annotators)</option>
+                        <option value="qualification">Qualification test dataset (never served to annotators; records need correct_label)</option>
+                    </select>
+                </div>
+                <div class="mb-4">
                     <label class="block font-semibold mb-2">Citation Type</label>
                     <select name="citation_type" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500">
                         <option value="JOURNAL">Journal Citations</option>
@@ -844,6 +851,7 @@ async function loadDatasets() {
                 <td>${d.sample_count}</td>
                 <td><input type="checkbox" ${d.is_active ? "checked" : ""} onchange="toggleDataset(${d.id}, event)"></td>
                 <td>
+                    ${d.is_qualification ? `<button class="text-emerald-700 hover:text-emerald-900 mr-3" onclick="createTestSetFromDataset(${d.id})">Create &amp; activate test set</button>` : ""}
                     <button class="text-red-600 hover:text-red-800" onclick="deleteDataset(${d.id})">Delete</button>
                 </td>
             </tr>
@@ -852,6 +860,21 @@ async function loadDatasets() {
             .join("");
     } catch (error) {
         showStatus("error", "Failed to load datasets");
+    }
+}
+
+async function createTestSetFromDataset(id) {
+    try {
+        const response = await fetch(`/admin/dataset/${id}/create-test-set`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ activate: true }),
+        });
+        const data = await response.json();
+        if (!response.ok) { showStatus("error", data.error || "Could not create test set"); return; }
+        showStatus("success", `✓ Test set "${data.name}" created and activated (${data.sample_count} samples, ${data.language})`);
+    } catch (error) {
+        showStatus("error", `Error: ${error.message}`);
     }
 }
 

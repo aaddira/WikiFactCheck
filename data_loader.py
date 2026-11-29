@@ -1,7 +1,24 @@
+import hashlib
 import json
 import re
 from datetime import datetime
-from models import db, Pair, Dataset
+from models import db, Pair, Dataset, TestSampleSetMembership
+
+VALID_LABELS = ("Supported", "Not Supported", "Mixed", "Unverifiable", "Source link error")
+
+
+def passage_fingerprint(text):
+    """Whitespace/punctuation-insensitive fingerprint (same recipe as the pipeline's qualification holdout)."""
+    return hashlib.sha1(re.sub(r"[\s\W_]+", "", text or "").encode("utf-8")).hexdigest()
+
+
+def qualification_leak_keys():
+    """(source URLs, passage fingerprints) of every pair used in a qualification test or flagged as a test sample."""
+    pairs = Pair.query.filter(
+        db.or_(Pair.is_test_sample == True, Pair.id.in_(db.session.query(TestSampleSetMembership.pair_id)))  # noqa: E712
+    ).all()
+    return ({p.citation_source_url for p in pairs if p.citation_source_url},
+            {passage_fingerprint(p.passage_text) for p in pairs})
 
 
 def extract_citation_authors(record):
@@ -51,7 +68,7 @@ def extract_citation_year(record):
     return None
 
 
-def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
+def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=False):
     """
     Stream-parse a JSONL file and create Pair records in the given dataset.
     Handles both nested citation_fields schema and flat citation_* fields.
@@ -61,11 +78,17 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
         dataset: Dataset object to add pairs to
         citation_type: "JOURNAL" or "WEB" (default: JOURNAL)
 
-    Returns: {loaded: int, skipped_duplicates: int, errors: list}
+    qualification=True loads a qualification-test dataset: every pair is flagged is_test_sample and keeps its
+    `correct_label` (required). qualification=False (annotator data) REFUSES any record whose source URL or passage
+    matches a qualification pair, so test items can never leak into the annotation pool.
+
+    Returns: {loaded: int, skipped_duplicates: int, skipped_qualification_leak: int, errors: list}
     """
     loaded = 0
     skipped_duplicates = 0
+    skipped_leak = 0
     errors = []
+    leak_urls, leak_prints = (set(), set()) if qualification else qualification_leak_keys()
 
     try:
         with open(file_path, "r", encoding="utf-8") as f:
@@ -84,6 +107,17 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
                 pair_id = record.get("pair_id")
                 if not pair_id:
                     errors.append(f"Line {line_no}: missing pair_id")
+                    continue
+
+                correct_label = record.get("correct_label") if qualification else None
+                if qualification and correct_label not in VALID_LABELS:
+                    errors.append(f"Line {line_no}: qualification record needs correct_label in {VALID_LABELS}")
+                    continue
+                if not qualification and (
+                    (record.get("citation_source_url") or record.get("citation_url")) in leak_urls
+                    or passage_fingerprint(record.get("passage_text", "")) in leak_prints
+                ):
+                    skipped_leak += 1
                     continue
 
                 # Check for duplicate within this dataset
@@ -129,8 +163,8 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
                     # "citation_source_url", pipeline outputs use "citation_url"
                     citation_source_url=record.get("citation_source_url") or record.get("citation_url", ""),
                     citation_raw_word_count=record.get("citation_raw_word_count"),
-                    is_test_sample=False,
-                    correct_label=None,
+                    is_test_sample=bool(qualification),
+                    correct_label=correct_label,
                     annotation_count=0,
                 )
                 db.session.add(pair)
@@ -145,7 +179,8 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
         db.session.rollback()
         errors.append(f"Unexpected error: {str(e)}")
 
-    return {"loaded": loaded, "skipped_duplicates": skipped_duplicates, "errors": errors}
+    return {"loaded": loaded, "skipped_duplicates": skipped_duplicates,
+            "skipped_qualification_leak": skipped_leak, "errors": errors}
 
 
 def seed_default_config():

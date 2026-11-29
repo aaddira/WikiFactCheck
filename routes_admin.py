@@ -8,6 +8,7 @@ import csv
 from datetime import datetime, timedelta
 from sqlalchemy import func, select
 import os
+import re
 
 admin_bp = Blueprint("admin", __name__, url_prefix="/admin")
 
@@ -74,6 +75,9 @@ def api_dataset_upload():
             tmp_path = tmp.name
 
         result = parse_jsonl_file(tmp_path, dataset, citation_type=citation_type, qualification=qualification)
+        if result["missing_citation_url"]:
+            # every pair needs its citation link: reject the whole file instead of loading holes
+            raise ValueError(f"{result['missing_citation_url']} record(s) have no valid citation link; nothing was kept. {result['errors'][:3]}")
         if qualification and result["errors"]:
             # a qualification test must load completely or not at all
             raise ValueError(f"Qualification dataset rejected, nothing kept: {result['errors'][:3]}")
@@ -149,6 +153,28 @@ def api_dataset_create_test_set(dataset_id):
     db.session.commit()
     return jsonify({"status": "created", "test_set_id": test_set.id, "name": name,
                     "sample_count": len(pairs), "language": dataset.language, "is_active": test_set.is_active}), 201
+
+
+@admin_bp.route("/audit/citations", methods=["GET"])
+@admin_required
+def api_audit_citations():
+    """Data-quality audit: pairs without a citation link / title / source text, per dataset."""
+    out = []
+    for d in Dataset.query.order_by(Dataset.id).all():
+        pairs = Pair.query.filter_by(dataset_id=d.id).all()
+
+        def blank(value):
+            return not (value or "").strip()
+        no_url = [p for p in pairs if blank(p.citation_source_url)]
+        bad_url = [p for p in pairs if not blank(p.citation_source_url) and not re.match(r"https?://", p.citation_source_url.strip())]
+        out.append({
+            "dataset_id": d.id, "name": d.name, "language": d.language, "pairs": len(pairs),
+            "missing_url": len(no_url), "invalid_url": len(bad_url),
+            "missing_title": sum(blank(p.citation_title) for p in pairs),
+            "missing_source_text": sum(blank(p.citation_raw_text) for p in pairs),
+            "missing_url_pair_ids": [p.pair_id for p in no_url[:15]],
+        })
+    return jsonify(out)
 
 
 @admin_bp.route("/dataset/<int:dataset_id>", methods=["PUT"])

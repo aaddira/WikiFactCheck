@@ -355,16 +355,20 @@ function renderPair(pair) {
     // Only citation_source_url and citation_raw_text are available
     document.getElementById("citationMeta").textContent = "—";
 
-    // URL
+    // Source link: the citation TITLE is the link text (falls back to the site name), the URL is the target
     const urlEl = document.getElementById("citationUrl");
     if (pair.citation_source_url) {
         urlEl.href = pair.citation_source_url;
-        try {
-            const domain = new URL(pair.citation_source_url).hostname;
-            urlEl.textContent = domain;
-        } catch {
-            urlEl.textContent = pair.citation_source_url.substring(0, 40);
+        urlEl.rel = "noopener noreferrer";
+        urlEl.title = pair.citation_source_url;
+        urlEl.setAttribute("dir", "auto");
+        let label = (pair.citation_title || "").trim();
+        if (!label) {
+            try { label = new URL(pair.citation_source_url).hostname; } catch { label = pair.citation_source_url.substring(0, 60); }
         }
+        urlEl.textContent = label;
+        urlEl.style.pointerEvents = "";
+        urlEl.style.color = "#059669";
     } else {
         urlEl.textContent = i18n("js.no_url");
         urlEl.href = "#";

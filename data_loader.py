@@ -92,6 +92,7 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=
     loaded = 0
     skipped_duplicates = 0
     skipped_leak = 0
+    missing_url = 0
     errors = []
     leak_urls, leak_prints = (set(), set()) if qualification else qualification_leak_keys()
 
@@ -114,6 +115,12 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=
                     errors.append(f"Line {line_no}: missing pair_id")
                     continue
 
+                source_url = (record.get("citation_source_url") or record.get("citation_url") or
+                              (record.get("citation_fields") or {}).get("url") or "").strip()
+                if not re.match(r"https?://\S+$", source_url):
+                    missing_url += 1                      # every pair MUST have a citation link
+                    errors.append(f"Line {line_no}: missing or invalid citation link ({pair_id})")
+                    continue
                 correct_label = canonical_label(record.get("correct_label")) if qualification else None
                 if qualification and correct_label is None:
                     errors.append(f"Line {line_no}: qualification record needs correct_label in {VALID_LABELS}")
@@ -166,7 +173,7 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=
                     citation_raw_text=record.get("citation_raw_text", ""),
                     # Handle both schema variants: qualification datasets use
                     # "citation_source_url", pipeline outputs use "citation_url"
-                    citation_source_url=record.get("citation_source_url") or record.get("citation_url", ""),
+                    citation_source_url=source_url,
                     citation_raw_word_count=record.get("citation_raw_word_count"),
                     is_test_sample=bool(qualification),
                     correct_label=correct_label,
@@ -185,7 +192,7 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=
         errors.append(f"Unexpected error: {str(e)}")
 
     return {"loaded": loaded, "skipped_duplicates": skipped_duplicates,
-            "skipped_qualification_leak": skipped_leak, "errors": errors}
+            "skipped_qualification_leak": skipped_leak, "missing_citation_url": missing_url, "errors": errors}
 
 
 def seed_default_config():

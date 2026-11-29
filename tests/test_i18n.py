@@ -198,7 +198,7 @@ def seed_qualification_sets(main):
                              passage_text="تعيش الباندا الحمراء في جبال الهيمالايا.",
                              passage_context="<fact>تعيش الباندا الحمراء في جبال الهيمالايا.</fact>",
                              citation_raw_text="الباندا الحمراء حيوان موطنه شرق الهيمالايا.",
-                             citation_source_url="https://example.com/redpanda-ar")
+                             citation_title="عنوان المصدر التجريبي", citation_source_url="https://example.com/redpanda-ar")
             main.db.session.add(pair)
             main.db.session.flush()
             s = main.TestSampleSet(name="qt-set-ar", is_active=True, language="ar")
@@ -360,6 +360,8 @@ class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
                 self.assert_clean(html, lang, f"{path} lang={lang}")
                 self.assertIn('value="Not Supported"', html)
                 self.assertIn("&lt;fact&gt;", html)   # the claim to check is tagged (and highlighted by fact_utils.js)
+                if lang == "ar":   # the source link reads as the citation TITLE, pointing at the real URL
+                    self.assertRegex(html, r'href="https://example.com/redpanda-ar"[^>]*>عنوان المصدر التجريبي</a>')
                 # each language sees ONLY its own qualification set
                 self.assertIn("الباندا الحمراء" if lang == "ar" else "Red panda", html)
                 self.assertNotIn("Red panda" if lang == "ar" else "الباندا الحمراء", html)
@@ -619,3 +621,57 @@ class QualificationLeakageTests(AnnotatorBase, unittest.TestCase):
         c = self.main.app.test_client()
         c.set_cookie("lang", "ar")
         return c
+
+
+class CitationLinkTests(AnnotatorBase, unittest.TestCase):
+    """Every pair needs a citation link; the link is shown as the citation title."""
+
+    def test_loader_requires_a_valid_link_and_reads_legacy_nesting(self):
+        main = self.main
+        base = {"passage_text": "جملة للاختبار فيها عدد كاف من الكلمات هنا.", "citation_raw_text": "نص"}
+        rows = [
+            {**base, "pair_id": "cl1", "citation_url": ""},                                          # blank
+            {**base, "pair_id": "cl2", "passage_text": "جملة ثانية مختلفة للاختبار هنا اليوم.", "citation_url": "not-a-link"},   # invalid
+            {**base, "pair_id": "cl3", "passage_text": "جملة ثالثة مختلفة للاختبار هنا اليوم.", "citation_fields": {"url": "https://example.com/legacy"}},  # legacy nesting is fine
+        ]
+        path = Path(tempfile.mkdtemp()) / "d.jsonl"
+        path.write_text(chr(10).join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+        with main.app.app_context():
+            ds = main.Dataset(name="cl-ds", language="ar", is_active=True)
+            main.db.session.add(ds); main.db.session.commit()
+            res = main.parse_jsonl_file(str(path), ds, citation_type="WEB")
+            self.assertEqual((res["loaded"], res["missing_citation_url"]), (1, 2))
+            self.assertEqual(main.Pair.query.filter_by(pair_id="cl3").one().citation_source_url, "https://example.com/legacy")
+
+    def test_preview_api_carries_the_link(self):
+        main = self.main
+        seed_qualification_sets(main)
+        with main.app.app_context():
+            ds = main.Dataset(name="cl-prev", language="ar", is_active=True)
+            main.db.session.add(ds); main.db.session.flush()
+            main.db.session.add(main.Pair(dataset_id=ds.id, pair_id="clp1", language="ar", passage_text="نص", citation_title="عنوان",
+                                          citation_source_url="https://example.com/prev"))
+            main.db.session.commit()
+        c = main.app.test_client(); c.set_cookie("lang", "ar")
+        seen = [c.get("/api/pair/preview").get_json()["pair"] for _ in range(25)]
+        self.assertTrue(all(p["citation_source_url"] for p in seen if p))
+
+    def test_admin_audit_lists_missing_links(self):
+        main = self.main
+        with main.app.app_context():
+            ds = main.Dataset(name="cl-audit", language="en", is_active=False)
+            main.db.session.add(ds); main.db.session.flush()
+            main.db.session.add(main.Pair(dataset_id=ds.id, pair_id="aud1", language="en", passage_text="x", citation_source_url=""))
+            main.db.session.commit()
+        c = main.app.test_client()
+        with c.session_transaction() as s:
+            s["admin_authenticated"] = True
+            with main.app.app_context():
+                admin = main.User.query.filter_by(email="admin@system.internal").first()
+                if not admin:
+                    admin = main.User(email="admin@system.internal", is_admin=True)
+                    main.db.session.add(admin); main.db.session.commit()
+                s["user_id"] = admin.id
+        rows = c.get("/admin/audit/citations").get_json()
+        row = next(r for r in rows if r["name"] == "cl-audit")
+        self.assertEqual((row["missing_url"], row["missing_url_pair_ids"]), (1, ["aud1"]))

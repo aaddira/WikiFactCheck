@@ -198,6 +198,8 @@ async function loadExamplePair() {
             document.getElementById('citationText').innerHTML = data.pair.citation_raw_text;
             const citation = data.pair.citation_title || i18n('js.default_citation');
             document.getElementById('citationMeta').textContent = citation;
+            const link = document.querySelector('.citation-url-box a');   // demo link stays inactive; shows the citation title
+            if (link && data.pair.citation_title) { link.textContent = data.pair.citation_title; link.setAttribute('dir', 'auto'); }
         }
     } catch (err) {
         console.error('Error loading example:', err);

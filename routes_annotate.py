@@ -42,6 +42,7 @@ def api_pair_preview():
             "article_title": pair.article_title,
             "citation_raw_text": pair.citation_raw_text,
             "citation_title": pair.citation_title,
+            "citation_source_url": pair.citation_source_url,
             "citation_journal": pair.citation_journal,
             "citation_authors": pair.citation_authors,
             "citation_year": pair.citation_year,

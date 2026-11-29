@@ -67,9 +67,7 @@
                         <!-- Fact highlighting instruction - shared component -->
                         <div style="margin-bottom: 12px;">{{ components.fact_check_note() }}</div>
 
-                        <div class="bg-emerald-50 border-s-4 border-emerald-500 p-4 rounded text-sm passage-text-box overflow-y-auto" data-content-lang="{{ pair.language or 'en' }}" data-passage-id="{{ pair.id }}" style="max-height: 350px;">
-                            {{ pair.passage_text }}
-                        </div>
+                        <div class="bg-emerald-50 border-s-4 border-emerald-500 p-4 rounded text-sm passage-text-box overflow-y-auto" data-content-lang="{{ pair.language or 'en' }}" data-passage-id="{{ pair.id }}" style="max-height: 350px;">{{ pair.passage_context or pair.passage_text }}</div>
                     </div>
 
                     <!-- Citation -->

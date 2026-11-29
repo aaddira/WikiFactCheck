@@ -359,6 +359,7 @@ class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
                 html = self.login(uid).get(path).get_data(as_text=True)
                 self.assert_clean(html, lang, f"{path} lang={lang}")
                 self.assertIn('value="Not Supported"', html)
+                self.assertIn("&lt;fact&gt;", html)   # the claim to check is tagged (and highlighted by fact_utils.js)
                 # each language sees ONLY its own qualification set
                 self.assertIn("الباندا الحمراء" if lang == "ar" else "Red panda", html)
                 self.assertNotIn("Red panda" if lang == "ar" else "الباندا الحمراء", html)

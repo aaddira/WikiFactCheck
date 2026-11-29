@@ -1044,6 +1044,15 @@ html[lang="ar"] body {
     unicode-bidi: isolate;
 }
 
+/* Arabic data (ar.wikipedia passages and Arabic citations) reads right-to-left even though the
+   box is otherwise forced LTR for English content. Set per element by the pair's language. */
+.wiki-content[data-content-lang="ar"],
+.passage-text-box[data-content-lang="ar"],
+.citation-text-box[data-content-lang="ar"] {
+    direction: rtl;
+    text-align: right;
+}
+
 /* The URL box holds either a URL (Latin -> LTR) or a UI label (Arabic -> RTL): let the text decide. */
 .citation-url-box a {
     unicode-bidi: plaintext;

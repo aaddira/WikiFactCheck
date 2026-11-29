@@ -15,6 +15,8 @@ from auth import do_login, do_logout, login_required, admin_required, get_curren
 from data_loader import parse_jsonl_file, seed_default_config
 from email_utils import send_confirmation_email
 from i18n.web import init_i18n, t, apply_lang_cookie, current_lang
+from data_language import content_lang, set_admin_data_lang
+from i18n import catalog as _catalog
 from scheduler import init_scheduler
 import secrets
 
@@ -167,18 +169,19 @@ def import_jsonl():
     """Import a JSONL file into a new dataset (uses sys.argv for args)."""
     import sys
     if len(sys.argv) < 3:
-        print("Usage: flask import-jsonl <path> <dataset_name>")
+        print("Usage: flask import-jsonl <path> <dataset_name> [en|ar]")
         return
 
     jsonl_path = sys.argv[1]
     dataset_name = sys.argv[2]
+    language = _catalog.normalize_lang(sys.argv[3]) if len(sys.argv) > 3 else "en"
 
     path = Path(jsonl_path)
     if not path.exists():
         print(f"[ERROR] File not found: {jsonl_path}")
         return
 
-    dataset = Dataset(name=dataset_name, is_active=True)
+    dataset = Dataset(name=dataset_name, is_active=True, language=language)
     db.session.add(dataset)
     db.session.commit()
     print(f"[OK] Created dataset: {dataset_name} (ID: {dataset.id})")
@@ -466,7 +469,7 @@ def test_post_login_page():
         return render_template("test_approved.html")
 
     # Get active test sample set (new versioning system)
-    active_set = TestSampleSet.query.filter_by(is_active=True).first()
+    active_set = TestSampleSet.query.filter_by(is_active=True, language=content_lang()).first()
     current_app.logger.info(f"test_post_login_page: checking for active test set...")
 
     if active_set:
@@ -547,15 +550,20 @@ def admin_login_page():
 @app.route("/admin/preview")
 @admin_required
 def admin_preview():
-    """Admin preview of annotation interface (read-only, no qualification required)."""
-    return render_template("annotate.html", preview_mode=True)
+    """Admin preview of annotation interface (read-only, no qualification required).
+    `?lang=ar|en` picks which language's data is previewed (remembered for this admin session)."""
+    if request.args.get("lang"):
+        set_admin_data_lang(request.args["lang"])
+    return render_template("annotate.html", preview_mode=True, preview_data_lang=content_lang())
 
 
 @app.route("/admin/preview-test")
 @admin_required
 def admin_preview_test():
-    """Admin preview of active qualification test."""
-    active_set = TestSampleSet.query.filter_by(is_active=True).first()
+    """Admin preview of the active qualification test of one language (`?lang=ar|en`)."""
+    if request.args.get("lang"):
+        set_admin_data_lang(request.args["lang"])
+    active_set = TestSampleSet.query.filter_by(is_active=True, language=content_lang()).first()
     if active_set:
         # Use the active test set exclusively (ignore old is_test_sample=True pairs)
         memberships = TestSampleSetMembership.query.filter_by(test_set_id=active_set.id).all()
@@ -563,10 +571,10 @@ def admin_preview_test():
         current_app.logger.info(f"Admin preview: loading active test set '{active_set.name}' with {len(test_pairs)} samples")
     else:
         # Fallback to old system only if no active test set exists
-        test_pairs = Pair.query.filter_by(is_test_sample=True).all()
+        test_pairs = Pair.query.filter_by(is_test_sample=True, language=content_lang()).all()
         current_app.logger.info(f"Admin preview: no active test set; using legacy is_test_sample=True system with {len(test_pairs)} samples")
 
-    return render_template("test.html", test_pairs=test_pairs, preview_mode=True)
+    return render_template("test.html", test_pairs=test_pairs, preview_mode=True, preview_data_lang=content_lang())
 
 
 @app.route("/logout")
@@ -585,7 +593,7 @@ def test_page():
         return redirect(url_for("annotate_page"))
 
     # Get active test sample set (new versioning system)
-    active_set = TestSampleSet.query.filter_by(is_active=True).first()
+    active_set = TestSampleSet.query.filter_by(is_active=True, language=content_lang()).first()
     current_app.logger.info(f"test_page: checking for active test set...")
 
     if active_set:
@@ -606,7 +614,7 @@ def test_page():
     else:
         # Fallback to old system only if no active test set exists
         current_app.logger.warning(f"  No active test set found. Falling back to legacy is_test_sample=True system")
-        test_pairs = Pair.query.filter_by(is_test_sample=True).all()
+        test_pairs = Pair.query.filter_by(is_test_sample=True, language=content_lang()).all()
         current_app.logger.info(f"  Legacy system returned {len(test_pairs)} samples")
 
     return render_template("test.html", test_pairs=test_pairs)

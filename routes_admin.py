@@ -28,6 +28,7 @@ def api_dataset_list():
             "name": d.name,
             "description": d.description,
             "citation_type": d.citation_type,
+            "language": d.language,
             "is_active": d.is_active,
             "sample_count": d.sample_count,
             "created_at": d.created_at.isoformat() if d.created_at else None,
@@ -43,6 +44,7 @@ def api_dataset_upload():
     user = g.user  # Injected by @admin_required decorator
     name = request.form.get("name", "").strip()
     citation_type = request.form.get("citation_type", "JOURNAL").upper()
+    language = request.form.get("language", "en").strip().lower()
     file = request.files.get("file")
 
     if not name:
@@ -51,9 +53,11 @@ def api_dataset_upload():
         return jsonify({"error": "Missing file"}), 400
     if citation_type not in ("JOURNAL", "WEB"):
         return jsonify({"error": "Invalid citation_type. Must be JOURNAL or WEB"}), 400
+    if language not in ("en", "ar"):
+        return jsonify({"error": "Invalid language. Must be en or ar"}), 400
 
     # Create dataset
-    dataset = Dataset(name=name, citation_type=citation_type, is_active=True, created_by_user_id=user.id)
+    dataset = Dataset(name=name, citation_type=citation_type, language=language, is_active=True, created_by_user_id=user.id)
     db.session.add(dataset)
     db.session.commit()
 
@@ -80,6 +84,7 @@ def api_dataset_upload():
             details=json.dumps({
                 "name": name,
                 "citation_type": citation_type,
+                "language": language,
                 "loaded": result["loaded"],
                 "skipped_duplicates": result["skipped_duplicates"]
             })
@@ -89,6 +94,7 @@ def api_dataset_upload():
         return jsonify({
             "dataset_id": dataset.id,
             "citation_type": citation_type,
+            "language": language,
             "loaded": result["loaded"],
             "skipped_duplicates": result["skipped_duplicates"],
             "errors": result["errors"][:10],  # Return first 10 errors
@@ -829,6 +835,7 @@ def api_test_sets_list():
             "name": s.name,
             "description": s.description,
             "is_active": s.is_active,
+            "language": s.language,
             "sample_count": s.sample_count,
             "created_at": s.created_at.isoformat() if s.created_at else None,
             "updated_at": s.updated_at.isoformat() if s.updated_at else None,
@@ -864,11 +871,20 @@ def api_test_set_create():
         current_app.logger.warning("No samples provided")
         return jsonify({"error": "Must provide at least 1 sample"}), 400
 
+    # A test set belongs to exactly one data language, taken from its pairs (mixing is refused).
+    pair_languages = {
+        p.language for p in Pair.query.filter(Pair.id.in_([s.get("pair_id") for s in pair_labels])).all()
+    }
+    if len(pair_languages) > 1:
+        return jsonify({"error": "A test set cannot mix Arabic and English samples"}), 400
+    set_language = pair_languages.pop() if pair_languages else "en"
+
     try:
         # Create new test set
         test_set = TestSampleSet(
             name=name,
             description=description,
+            language=set_language,
             sample_count=len(pair_labels),
             created_by_user_id=admin.id
         )
@@ -901,7 +917,7 @@ def api_test_set_create():
             actor_email=admin.email,
             target_type="TestSampleSet",
             target_id=str(test_set.id),
-            details=json.dumps({"name": name, "count": len(pair_labels)})
+            details=json.dumps({"name": name, "count": len(pair_labels), "language": set_language})
         )
         db.session.commit()
 
@@ -921,7 +937,7 @@ def api_test_set_create():
 @admin_bp.route("/test-sets/<int:set_id>/activate", methods=["POST"])
 @admin_required
 def api_test_set_activate(set_id):
-    """Activate a test sample set (deactivates all others). Uses database locking to prevent races."""
+    """Activate a test sample set (deactivates the other sets of the SAME language). Uses database locking to prevent races."""
     admin = g.user
 
     try:
@@ -942,7 +958,7 @@ def api_test_set_activate(set_id):
             actor_email=admin.email,
             target_type="TestSampleSet",
             target_id=str(set_id),
-            details=json.dumps({"name": test_set.name, "sample_count": test_set.sample_count})
+            details=json.dumps({"name": test_set.name, "sample_count": test_set.sample_count, "language": test_set.language})
         )
         db.session.commit()
 
@@ -1146,6 +1162,7 @@ def api_export_jsonl():
 
         record = {
             "pair_id": pair.pair_id,
+            "language": pair.language,
             "article_title": pair.article_title,
             "passage_text": pair.passage_text,
             "passage_context": pair.passage_context,

@@ -4,6 +4,7 @@ from auth import login_required, get_current_user, admin_required
 from assignment import get_next_pair, release_claim, get_annotators_per_sample
 from email_utils import send_test_submission_notification
 from i18n.web import t
+from data_language import content_lang
 from datetime import datetime
 import uuid
 
@@ -13,14 +14,15 @@ annotate_bp = Blueprint("annotate", __name__, url_prefix="/api")
 @annotate_bp.route("/pair/preview", methods=["GET"])
 def api_pair_preview():
     """Get a random non-test pair for landing page preview (public access)."""
-    # Return a random non-test pair from the database for preview
+    # Random non-test pair IN THE VIEWER'S DATA LANGUAGE (no fallback to the other language)
     import random
-    total = Pair.query.filter_by(is_test_sample=False).count()
+    pool = Pair.query.filter_by(is_test_sample=False, language=content_lang())
+    total = pool.count()
     if total == 0:
         pair = None
     else:
         offset = random.randint(0, max(0, total - 1))
-        pair = Pair.query.filter_by(is_test_sample=False).offset(offset).first()
+        pair = pool.offset(offset).first()
 
     if not pair:
         return jsonify({
@@ -33,6 +35,7 @@ def api_pair_preview():
         "pair": {
             "id": pair.id,
             "pair_id": pair.pair_id,
+            "language": pair.language,
             "passage_text": pair.passage_text,
             "passage_context": pair.passage_context,
             "passage_word_count": pair.passage_word_count,
@@ -107,7 +110,7 @@ def api_pair_next():
     if not user.test_approved_by_admin:
         return jsonify({"error": str(t("api.err_not_approved"))}), 403
 
-    result = get_next_pair(user.id)
+    result = get_next_pair(user.id, lang=content_lang())
     status = result["status"]
     pair = result["pair"]
 
@@ -123,6 +126,7 @@ def api_pair_next():
         "pair": {
             "id": pair.id,
             "pair_id": pair.pair_id,
+            "language": pair.language,
             "article_title": pair.article_title,
             "passage_text": pair.passage_text,
             "passage_context": pair.passage_context,
@@ -144,12 +148,13 @@ def api_pair_next():
 def api_pair_get(pair_id):
     """Get a specific pair by ID."""
     pair = Pair.query.get(pair_id)
-    if not pair:
+    if not pair or pair.language != content_lang():
         return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     return jsonify({
         "id": pair.id,
         "pair_id": pair.pair_id,
+        "language": pair.language,
         "article_title": pair.article_title,
         "passage_text": pair.passage_text,
         "passage_context": pair.passage_context,
@@ -231,7 +236,7 @@ def api_annotation_save():
         return jsonify({"error": str(t("api.err_missing_pair_or_annotation"))}), 400
 
     pair = Pair.query.get(pair_id)
-    if not pair:
+    if not pair or pair.language != content_lang():
         return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     # Check if already annotated
@@ -279,7 +284,7 @@ def api_annotation_skip():
         return jsonify({"error": str(t("api.err_missing_pair_id"))}), 400
 
     pair = Pair.query.get(pair_id)
-    if not pair:
+    if not pair or pair.language != content_lang():
         return jsonify({"error": str(t("api.err_pair_not_found"))}), 404
 
     # Check if already skipped
@@ -307,10 +312,11 @@ def api_progress():
     actual_count = Annotation.query.filter_by(user_id=user.id).count()
 
     # Get all test pairs
-    test_pairs_count = Pair.query.filter_by(is_test_sample=True).count()
+    lang = content_lang()
+    test_pairs_count = Pair.query.filter_by(is_test_sample=True, language=lang).count()
 
-    # Get active dataset pairs (non-test)
-    active_pairs_count = Pair.query.filter_by(is_test_sample=False).count()
+    # Get active dataset pairs (non-test), this language only
+    active_pairs_count = Pair.query.filter_by(is_test_sample=False, language=lang).count()
 
     cap = user.max_annotations_cap
     remaining = cap - actual_count if cap else None
@@ -398,7 +404,7 @@ def api_test_submit():
         return jsonify({"error": str(t("api.err_no_answers"))}), 400
 
     # Get active test set - required
-    active_set = TestSampleSet.query.filter_by(is_active=True).first()
+    active_set = TestSampleSet.query.filter_by(is_active=True, language=content_lang()).first()
     if not active_set:
         return jsonify({"error": str(t("api.err_no_active_test"))}), 503
 
@@ -529,7 +535,11 @@ def api_test_retake():
 def api_last_annotation():
     """Get the pair ID of the user's most recent annotation."""
     user = get_current_user()
-    annotation = Annotation.query.filter_by(user_id=user.id).order_by(Annotation.created_at.desc()).first()
+    annotation = (
+        Annotation.query.join(Pair, Pair.id == Annotation.pair_id)
+        .filter(Annotation.user_id == user.id, Pair.language == content_lang())
+        .order_by(Annotation.created_at.desc()).first()
+    )
 
     if not annotation:
         return jsonify({"pair_id": None}), 200
@@ -542,7 +552,11 @@ def api_last_annotation():
 def api_annotation_history():
     """Get all annotations for current user."""
     user = get_current_user()
-    annotations = Annotation.query.filter_by(user_id=user.id).order_by(Annotation.created_at.desc()).all()
+    annotations = (
+        Annotation.query.join(Pair, Pair.id == Annotation.pair_id)
+        .filter(Annotation.user_id == user.id, Pair.language == content_lang())
+        .order_by(Annotation.created_at.desc()).all()
+    )
 
     result = []
     for ann in annotations:

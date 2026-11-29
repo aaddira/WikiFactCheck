@@ -64,6 +64,8 @@ class Dataset(db.Model):
     name = db.Column(db.String(255), nullable=False)
     description = db.Column(db.Text)
     citation_type = db.Column(db.String(20), nullable=False, default="JOURNAL")  # JOURNAL or WEB
+    # Data language ("en" / "ar"). Arabic and English data are never shown to the same audience.
+    language = db.Column(db.String(8), nullable=False, default="en", server_default="en")
     is_active = db.Column(db.Boolean, default=True)
     sample_count = db.Column(db.Integer, default=0)
     created_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
@@ -80,6 +82,7 @@ class Pair(db.Model):
     pair_id = db.Column(db.String(255), nullable=False, index=True)
     dataset_id = db.Column(db.Integer, db.ForeignKey("datasets.id"), nullable=False)
     citation_type = db.Column(db.String(20), nullable=False, default="JOURNAL")  # JOURNAL or WEB
+    language = db.Column(db.String(8), nullable=False, default="en", server_default="en", index=True)  # copied from the dataset
 
     # Article metadata
     article_title = db.Column(db.String(500))
@@ -230,7 +233,8 @@ class TestSampleSet(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(255), nullable=False, unique=True)
     description = db.Column(db.Text)
-    is_active = db.Column(db.Boolean, default=False)  # only one can be active at a time
+    is_active = db.Column(db.Boolean, default=False)  # only one can be active at a time PER LANGUAGE
+    language = db.Column(db.String(8), nullable=False, default="en", server_default="en")
     sample_count = db.Column(db.Integer, default=0)
     created_by_user_id = db.Column(db.Integer, db.ForeignKey("users.id"))
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -255,9 +259,10 @@ class TestSampleSet(db.Model):
     )
 
     def activate(self):
-        """Make this set the active one (deactivate others). Caller must commit."""
-        # Deactivate all other sets atomically
-        TestSampleSet.query.filter(TestSampleSet.id != self.id).update({"is_active": False})
+        """Make this set the active one for its language (deactivate that language's others). Caller must commit."""
+        TestSampleSet.query.filter(
+            TestSampleSet.id != self.id, TestSampleSet.language == self.language
+        ).update({"is_active": False})
         self.is_active = True
         # NOTE: Do not commit here - caller will commit atomically with audit log
 

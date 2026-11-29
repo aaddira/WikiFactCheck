@@ -7,8 +7,11 @@
     <div class="flex justify-between items-center mb-6">
         <h1 class="text-3xl font-bold">Admin Control Panel</h1>
         <div class="flex gap-3">
-            <a href="/admin/preview" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition">
-                👁️ Preview Annotation Interface
+            <a href="/admin/preview?lang=en" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition">
+                👁️ Preview Annotation (English)
+            </a>
+            <a href="/admin/preview?lang=ar" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition">
+                👁️ Preview Annotation (Arabic)
             </a>
             <a href="/logout" class="px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700 transition">
                 Logout
@@ -241,6 +244,13 @@
                     <input type="text" name="name" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500" placeholder="e.g., Journal Citations - June 2026">
                 </div>
                 <div class="mb-4">
+                    <label class="block font-semibold mb-2">Data Language</label>
+                    <select name="language" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500">
+                        <option value="en">English (en.wikipedia.org) - shown to English-interface users only</option>
+                        <option value="ar">Arabic (ar.wikipedia.org) - shown to Arabic-interface users only</option>
+                    </select>
+                </div>
+                <div class="mb-4">
                     <label class="block font-semibold mb-2">Citation Type</label>
                     <select name="citation_type" required class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500">
                         <option value="JOURNAL">Journal Citations</option>
@@ -264,6 +274,7 @@
                 <thead>
                     <tr>
                         <th>Name</th>
+                        <th>Language</th>
                         <th>Type</th>
                         <th>Samples</th>
                         <th>Active</th>
@@ -338,9 +349,14 @@
                     <div class="admin-section-title">Setup Qualification Test</div>
                     <p class="text-gray-600">Select 5 samples and mark correct labels. Changes appear live below but don't save until you click "Save Test Samples".</p>
                 </div>
-                <a href="/admin/preview-test" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition whitespace-nowrap">
-                    👁️ Preview Test
-                </a>
+                <div class="flex gap-2">
+                    <a href="/admin/preview-test?lang=en" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition whitespace-nowrap">
+                        👁️ Preview Test (English)
+                    </a>
+                    <a href="/admin/preview-test?lang=ar" target="_blank" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition whitespace-nowrap">
+                        👁️ Preview Test (Arabic)
+                    </a>
+                </div>
             </div>
 
             <!-- Selection Panel -->
@@ -823,6 +839,7 @@ async function loadDatasets() {
                 (d) => `
             <tr>
                 <td>${d.name}</td>
+                <td><span class="px-2 py-1 rounded text-xs font-semibold ${d.language === 'ar' ? 'bg-amber-100 text-amber-800' : 'bg-sky-100 text-sky-800'}">${d.language === 'ar' ? 'Arabic' : 'English'}</span></td>
                 <td><span class="px-2 py-1 rounded text-xs font-semibold ${d.citation_type === 'JOURNAL' ? 'bg-emerald-100 text-emerald-800' : 'bg-purple-100 text-purple-800'}">${d.citation_type}</span></td>
                 <td>${d.sample_count}</td>
                 <td><input type="checkbox" ${d.is_active ? "checked" : ""} onchange="toggleDataset(${d.id}, event)"></td>
@@ -966,7 +983,7 @@ async function loadDatasetsForTestSamples() {
         datasets.forEach(d => {
             const option = document.createElement("option");
             option.value = d.id;
-            option.textContent = `${d.name} (${d.sample_count} samples, ${d.citation_type})`;
+            option.textContent = `[${d.language === 'ar' ? 'AR' : 'EN'}] ${d.name} (${d.sample_count} samples, ${d.citation_type})`;
             select.appendChild(option);
         });
     } catch (error) {
@@ -1365,6 +1382,7 @@ async function loadTestSets() {
                     <div class="flex-1">
                         <div class="flex items-center gap-2">
                             <h4 class="font-semibold text-lg">${set.name}</h4>
+                            <span class="px-2 py-1 bg-gray-200 text-gray-800 text-xs rounded font-semibold">${set.language === 'ar' ? 'Arabic' : 'English'}</span>
                             ${set.is_active ? '<span class="px-2 py-1 bg-emerald-600 text-white text-xs rounded font-semibold">ACTIVE</span>' : ''}
                         </div>
                         <p class="text-sm text-gray-600">${set.sample_count} samples • Created ${new Date(set.created_at).toLocaleDateString()}</p>

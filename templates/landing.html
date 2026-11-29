@@ -188,6 +188,11 @@ async function loadExamplePair() {
         const res = await fetch('/api/pair/preview');
         const data = await res.json();
         if (data.pair) {
+            const pairLang = data.pair.language === 'ar' ? 'ar' : 'en';
+            ['articleTitle', 'passageText', 'citationText', 'citationMeta'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.setAttribute('data-content-lang', pairLang);
+            });
             document.getElementById('articleTitle').textContent = data.pair.article_title || i18n('js.default_article');
             document.getElementById('passageText').innerHTML = data.pair.passage_text;
             document.getElementById('citationText').innerHTML = data.pair.citation_raw_text;

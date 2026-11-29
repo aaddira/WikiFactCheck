@@ -46,29 +46,31 @@ def compute_domain_targets(total_target, distribution):
     return targets
 
 
-def count_domain_completion(domain):
+def count_domain_completion(domain, lang="en"):
     """
-    Count pairs from a specific domain that have reached ANNOTATORS_PER_SAMPLE.
+    Count pairs of one data language from a specific domain that have reached ANNOTATORS_PER_SAMPLE.
     """
     threshold = get_annotators_per_sample()
     count = db.session.query(db.func.count(Pair.id)).filter(
         Pair.research_domains.contains(domain),
         Pair.annotation_count >= threshold,
-        Pair.is_test_sample == False
+        Pair.is_test_sample == False,
+        Pair.language == lang,
     ).scalar()
     return count or 0
 
 
-def should_exclude_domain(domain, targets):
+def should_exclude_domain(domain, targets, lang="en"):
     """Check if a domain has hit its target and should be excluded."""
-    completed = count_domain_completion(domain)
+    completed = count_domain_completion(domain, lang)
     target = targets.get(domain, 0)
     return completed >= target
 
 
-def get_next_pair(user_id, timeout_minutes=30):
+def get_next_pair(user_id, timeout_minutes=30, lang="en"):
     """
-    Smart assignment: return the next pair for an annotator to label.
+    Smart assignment: return the next pair for an annotator to label. Only pairs of data language
+    `lang` are ever considered (Arabic and English data are separate pools, with separate completion targets).
     Returns: {pair: Pair object, status: "ok"|"cap_reached"|"project_complete"}
 
     Logic:
@@ -99,7 +101,8 @@ def get_next_pair(user_id, timeout_minutes=30):
     min_target = get_min_samples_for_target()
     completed_count = db.session.query(db.func.count(Pair.id)).filter(
         Pair.annotation_count >= threshold,
-        Pair.is_test_sample == False
+        Pair.is_test_sample == False,
+        Pair.language == lang,
     ).scalar() or 0
 
     if completed_count >= min_target:
@@ -108,7 +111,7 @@ def get_next_pair(user_id, timeout_minutes=30):
     # Compute domain targets and exclusions
     distribution = get_domain_distribution()
     targets = compute_domain_targets(min_target, distribution)
-    excluded_domains = [d for d in distribution.keys() if should_exclude_domain(d, targets)]
+    excluded_domains = [d for d in distribution.keys() if should_exclude_domain(d, targets, lang)]
 
     # Build candidate query
     candidates = Pair.query.filter(
@@ -117,6 +120,7 @@ def get_next_pair(user_id, timeout_minutes=30):
         ),
         Pair.annotation_count < threshold,
         Pair.is_test_sample == False,
+        Pair.language == lang,
         ~Pair.id.in_(
             db.session.query(Annotation.pair_id).filter(Annotation.user_id == user_id).subquery()
         ),

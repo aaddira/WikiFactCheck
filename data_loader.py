@@ -112,6 +112,7 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL"):
                     pair_id=pair_id,
                     dataset_id=dataset.id,
                     citation_type=citation_type,
+                    language=dataset.language or "en",
                     article_title=record.get("article_title", ""),
                     research_domains=research_domains,
                     passage_text=record.get("passage_text", ""),

@@ -31,3 +31,18 @@ so no page is ever half Arabic.
 - `users.email_language`: language of every email sent to the user (Preferences). Accounts created through the
   Arabic UI default both to `ar`.
 - Admins are always English.
+
+## Data language (Arabic and English data never mix)
+`datasets`, `pairs` and `test_sample_sets` each carry a `language` (`en` / `ar`, migration 008). `data_language.content_lang()` is the
+only place that decides which language's data a request may see:
+- annotator / logged-out visitor -> the UI language of the request;
+- admin -> `?lang=ar|en` on `/admin/preview` and `/admin/preview-test` (kept in the session; the admin UI stays English).
+
+It is applied to: the landing preview (`/api/pair/preview`), next-pair assignment (separate pools and completion targets),
+pair lookup/save/skip, annotation history, progress, the qualification test (one **active** test set **per language**) and admin previews.
+There is deliberately **no fallback**: a language without data shows its empty state, never the other language's samples.
+Arabic content renders RTL (`data-content-lang="ar"`) and links to `ar.wikipedia.org`.
+
+Upload: Admin -> Upload -> *Data Language*, or `flask import-jsonl <file> <name> ar`.
+An Arabic qualification test needs an Arabic test set built from the Arabic dataset (Admin -> Qualification Test) and activated.
+Qualification approval (`test_approved_by_admin`) is still one flag per user, not per language.

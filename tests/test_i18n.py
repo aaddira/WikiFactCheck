@@ -171,6 +171,42 @@ class WebTests(unittest.TestCase):
             main.send_confirmation_email = orig
 
 
+def seed_qualification_sets(main):
+    with main.app.app_context():
+        if not main.TestSampleSet.query.filter_by(name="qt-set").first():
+            ds = main.Dataset(name="qt-ds", is_active=False)
+            main.db.session.add(ds)
+            main.db.session.flush()
+            pair = main.Pair(dataset_id=ds.id, pair_id="qt1", article_title="Red panda", is_test_sample=True,
+                             passage_text="The red panda lives in the Himalayas.",
+                             passage_context="<fact>The red panda lives in the Himalayas.</fact>",
+                             citation_raw_text="The red panda is native to the eastern Himalayas.",
+                             citation_source_url="https://example.com/redpanda")
+            main.db.session.add(pair)
+            main.db.session.flush()
+            s = main.TestSampleSet(name="qt-set", is_active=True)
+            main.db.session.add(s)
+            main.db.session.flush()
+            main.db.session.add(main.TestSampleSetMembership(test_set_id=s.id, pair_id=pair.id, correct_label="Supported"))
+            main.db.session.commit()
+        if not main.TestSampleSet.query.filter_by(name="qt-set-ar").first():
+            ds = main.Dataset(name="qt-ds-ar", is_active=False, language="ar")
+            main.db.session.add(ds)
+            main.db.session.flush()
+            pair = main.Pair(dataset_id=ds.id, pair_id="qt-ar-1", language="ar", article_title="الباندا الحمراء", is_test_sample=True,
+                             passage_text="تعيش الباندا الحمراء في جبال الهيمالايا.",
+                             passage_context="<fact>تعيش الباندا الحمراء في جبال الهيمالايا.</fact>",
+                             citation_raw_text="الباندا الحمراء حيوان موطنه شرق الهيمالايا.",
+                             citation_source_url="https://example.com/redpanda-ar")
+            main.db.session.add(pair)
+            main.db.session.flush()
+            s = main.TestSampleSet(name="qt-set-ar", is_active=True, language="ar")
+            main.db.session.add(s)
+            main.db.session.flush()
+            main.db.session.add(main.TestSampleSetMembership(test_set_id=s.id, pair_id=pair.id, correct_label="Supported"))
+            main.db.session.commit()
+
+
 class AnnotatorBase:
     """Helpers for logged-in annotator page tests (mixin: not collected on its own)."""
     DATA_WORDS = set()  # English sample-content words that legitimately appear (Wikipedia text, URLs)
@@ -301,23 +337,7 @@ class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
     def setUpClass(cls):
         super().setUpClass()
         main = cls.main
-        with main.app.app_context():
-            if not main.TestSampleSet.query.filter_by(name="qt-set").first():
-                ds = main.Dataset(name="qt-ds", is_active=False)
-                main.db.session.add(ds)
-                main.db.session.flush()
-                pair = main.Pair(dataset_id=ds.id, pair_id="qt1", article_title="Red panda", is_test_sample=True,
-                                 passage_text="The red panda lives in the Himalayas.",
-                                 passage_context="<fact>The red panda lives in the Himalayas.</fact>",
-                                 citation_raw_text="The red panda is native to the eastern Himalayas.",
-                                 citation_source_url="https://example.com/redpanda")
-                main.db.session.add(pair)
-                main.db.session.flush()
-                s = main.TestSampleSet(name="qt-set", is_active=True)
-                main.db.session.add(s)
-                main.db.session.flush()
-                main.db.session.add(main.TestSampleSetMembership(test_set_id=s.id, pair_id=pair.id, correct_label="Supported"))
-                main.db.session.commit()
+        seed_qualification_sets(main)
 
     def submitted_user(self, email, lang, approved):
         import datetime as dt
@@ -338,6 +358,9 @@ class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
                 html = self.login(uid).get(path).get_data(as_text=True)
                 self.assert_clean(html, lang, f"{path} lang={lang}")
                 self.assertIn('value="Not Supported"', html)
+                # each language sees ONLY its own qualification set
+                self.assertIn("الباندا الحمراء" if lang == "ar" else "Red panda", html)
+                self.assertNotIn("Red panda" if lang == "ar" else "الباندا الحمراء", html)
 
     def test_test_page_does_not_load_annotation_script(self):
         # annotate.js asks the annotation API for the next pair on startup, which rejects unapproved users
@@ -423,3 +446,93 @@ class EmailTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DataLanguageSeparationTests(AnnotatorBase, unittest.TestCase):
+    """Arabic and English data never mix: preview, next pair, pair lookup, history, test sets, admin previews."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        main = cls.main
+        seed_qualification_sets(main)
+        with main.app.app_context():
+            if not main.Dataset.query.filter_by(name="sep-en").first():
+                for lang, text in (("en", "English passage about otters."), ("ar", "فقرة عربية عن ثعالب الماء.")):
+                    ds = main.Dataset(name=f"sep-{lang}", is_active=True, language=lang)
+                    main.db.session.add(ds)
+                    main.db.session.flush()
+                    main.db.session.add(main.Pair(
+                        dataset_id=ds.id, pair_id=f"sep-{lang}-1", language=lang, article_title=f"Article {lang}",
+                        passage_text=text, passage_context=f"<fact>{text}</fact>",
+                        citation_raw_text=text, citation_source_url="https://example.com/x"))
+                main.db.session.commit()
+
+    def pair_ids(self, lang):
+        with self.main.app.app_context():
+            return {p.pair_id: p.id for p in self.main.Pair.query.filter(self.main.Pair.pair_id.like("sep-%")).all()}
+
+    def test_preview_follows_language_without_fallback(self):
+        for lang, marker in (("en", "otters"), ("ar", "ثعالب")):
+            data = self.client_lang(lang).get("/api/pair/preview").get_json()
+            self.assertEqual(data["pair"]["language"], lang)
+        # only pairs of the viewer's language are ever drawn, however often we ask
+        seen = {self.client_lang("ar").get("/api/pair/preview").get_json()["pair"]["language"] for _ in range(15)}
+        self.assertEqual(seen, {"ar"})
+
+    def client_lang(self, lang):
+        c = self.main.app.test_client()
+        c.set_cookie("lang", lang)
+        return c
+
+    def test_next_pair_and_lookup_are_language_scoped(self):
+        for lang in ("ar", "en"):
+            uid = self.make_user(f"sep_{lang}@example.com", lang, True)
+            c = self.login(uid)
+            nxt = c.get("/api/pair/next").get_json()
+            if nxt.get("status") == "ok":
+                self.assertEqual(nxt["pair"]["language"], lang)
+            other = self.pair_ids(lang)[f"sep-{'en' if lang == 'ar' else 'ar'}-1"]
+            self.assertEqual(c.get(f"/api/pair/{other}").status_code, 404)
+            own = self.pair_ids(lang)[f"sep-{lang}-1"]
+            self.assertEqual(c.get(f"/api/pair/{own}").status_code, 200)
+
+    def test_test_sets_activate_per_language(self):
+        main = self.main
+        with main.app.app_context():
+            a = main.TestSampleSet(name="act-en", language="en", is_active=False)
+            b = main.TestSampleSet(name="act-ar", language="ar", is_active=False)
+            main.db.session.add_all([a, b]); main.db.session.flush()
+            b.activate(); main.db.session.commit()
+            a.activate(); main.db.session.commit()
+            self.assertTrue(main.db.session.get(main.TestSampleSet, b.id).is_active)  # English activation left Arabic alone
+            self.assertTrue(main.db.session.get(main.TestSampleSet, a.id).is_active)
+            others = main.TestSampleSet.query.filter(main.TestSampleSet.language == "en", main.TestSampleSet.id != a.id).all()
+            self.assertFalse(any(s.is_active for s in others))
+            # leave no stray active sets behind for the other tests sharing this database
+            for s in (a, b):
+                main.db.session.delete(s)
+            main.db.session.commit()
+            for lang, name in (("en", "qt-set"), ("ar", "qt-set-ar")):   # re-activate the shared fixtures
+                s = main.TestSampleSet.query.filter_by(name=name).first()
+                s.activate()
+            main.db.session.commit()
+
+    def test_admin_previews_follow_lang_param(self):
+        c = self.main.app.test_client()
+        with c.session_transaction() as s:
+            s["admin_authenticated"] = True
+            s["is_admin"] = True
+            with self.main.app.app_context():
+                admin = self.main.User.query.filter_by(email="admin@system.internal").first()
+                if not admin:
+                    admin = self.main.User(email="admin@system.internal", is_admin=True)
+                    self.main.db.session.add(admin); self.main.db.session.commit()
+                s["user_id"] = admin.id
+        self.assertEqual(c.get("/admin/preview?lang=ar").status_code, 200)
+        self.assertEqual(c.get("/api/pair/preview").get_json()["pair"]["language"], "ar")
+        self.assertEqual(c.get("/admin/preview?lang=en").status_code, 200)
+        self.assertEqual(c.get("/api/pair/preview").get_json()["pair"]["language"], "en")
+        html = c.get("/admin/preview-test?lang=ar").get_data(as_text=True)
+        self.assertIn("الباندا الحمراء", html)
+        self.assertNotIn("Red panda", html)

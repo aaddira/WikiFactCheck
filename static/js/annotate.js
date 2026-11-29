@@ -324,7 +324,13 @@ function renderPair(pair) {
     // Article title (prominent header)
     const articleTitle = pair.article_title || i18n("js.unknown_article");
     document.getElementById("articleLink").textContent = articleTitle;
-    document.getElementById("articleLink").href = `https://en.wikipedia.org/wiki/${encodeURIComponent(articleTitle)}`;
+    // Arabic pairs come from ar.wikipedia.org; the content boxes follow the pair's language (RTL for Arabic).
+    const pairLang = pair.language === "ar" ? "ar" : "en";
+    document.getElementById("articleLink").href = `https://${pairLang}.wikipedia.org/wiki/${encodeURIComponent(articleTitle)}`;
+    ["articleLink", "contextContent", "citationText", "citationMeta"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.setAttribute("data-content-lang", pairLang);
+    });
 
     // Passage to Evaluate (now shows full passage context with fact highlighting)
     const contextEl = document.getElementById("contextContent");

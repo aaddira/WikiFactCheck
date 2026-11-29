@@ -332,7 +332,7 @@ class AccountPagesTests(AnnotatorBase, unittest.TestCase):
 
 class QualificationTestPageTests(AnnotatorBase, unittest.TestCase):
     """Qualification test, results and approved pages."""
-    DATA_WORDS = {"the", "red", "panda", "lives", "himalayas", "native", "eastern", "https", "example", "com", "redpanda"}
+    DATA_WORDS = {"fact", "the", "red", "panda", "lives", "himalayas", "native", "eastern", "https", "example", "com", "redpanda"}
 
     @classmethod
     def setUpClass(cls):

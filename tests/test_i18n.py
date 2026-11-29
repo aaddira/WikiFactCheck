@@ -563,6 +563,11 @@ class QualificationLeakageTests(AnnotatorBase, unittest.TestCase):
             self.assertEqual((res["loaded"], res["errors"]), (1, []))
             bad = main.parse_jsonl_file(self.jsonl([{**qual_row, "pair_id": "qx2", "correct_label": None}]), qds, qualification=True)
             self.assertEqual(bad["loaded"], 0)                                   # label is mandatory
+            case = main.parse_jsonl_file(self.jsonl([{**qual_row, "pair_id": "qx3", "citation_url": "https://example.com/q3",
+                                                      "passage_text": "جملة ثالثة مختلفة تماما للاختبار هنا.", "correct_label": "Source Link Error"}]),
+                                         qds, qualification=True)
+            self.assertEqual(case["loaded"], 1)                                  # label case is normalised
+            self.assertEqual(main.Pair.query.filter_by(pair_id="qx3").one().correct_label, "Source link error")
             qpair = main.Pair.query.filter_by(pair_id="qx1").one()
             self.assertTrue(qpair.is_test_sample)
             self.assertEqual(qpair.correct_label, "Unverifiable")
@@ -601,7 +606,7 @@ class QualificationLeakageTests(AnnotatorBase, unittest.TestCase):
                 s["user_id"] = admin.id
         r = c.post(f"/admin/dataset/{qdsid}/create-test-set", json={"name": "ar-qual-v1", "activate": True})
         self.assertEqual(r.status_code, 201, r.get_data(as_text=True))
-        self.assertEqual((r.get_json()["language"], r.get_json()["is_active"], r.get_json()["sample_count"]), ("ar", True, 1))
+        self.assertEqual((r.get_json()["language"], r.get_json()["is_active"], r.get_json()["sample_count"]), ("ar", True, 2))
         html = self.login(self.make_user("qual_taker@example.com", "ar", False)).get("/test").get_data(as_text=True)
         self.assertIn("جملة اختبار التأهيل", html)
         with main.app.app_context():                                             # leave the shared DB as the other tests expect

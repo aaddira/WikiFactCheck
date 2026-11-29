@@ -74,6 +74,9 @@ def api_dataset_upload():
             tmp_path = tmp.name
 
         result = parse_jsonl_file(tmp_path, dataset, citation_type=citation_type, qualification=qualification)
+        if qualification and result["errors"]:
+            # a qualification test must load completely or not at all
+            raise ValueError(f"Qualification dataset rejected, nothing kept: {result['errors'][:3]}")
 
         import os
         os.unlink(tmp_path)

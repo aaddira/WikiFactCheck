@@ -7,6 +7,11 @@ from models import db, Pair, Dataset, TestSampleSetMembership
 VALID_LABELS = ("Supported", "Not Supported", "Mixed", "Unverifiable", "Source link error")
 
 
+def canonical_label(label):
+    """Match a label to its stored spelling ignoring case ('Source Link Error' -> 'Source link error'); None if unknown."""
+    return next((v for v in VALID_LABELS if v.lower() == str(label or "").strip().lower()), None)
+
+
 def passage_fingerprint(text):
     """Whitespace/punctuation-insensitive fingerprint (same recipe as the pipeline's qualification holdout)."""
     return hashlib.sha1(re.sub(r"[\s\W_]+", "", text or "").encode("utf-8")).hexdigest()
@@ -109,8 +114,8 @@ def parse_jsonl_file(file_path, dataset, citation_type="JOURNAL", qualification=
                     errors.append(f"Line {line_no}: missing pair_id")
                     continue
 
-                correct_label = record.get("correct_label") if qualification else None
-                if qualification and correct_label not in VALID_LABELS:
+                correct_label = canonical_label(record.get("correct_label")) if qualification else None
+                if qualification and correct_label is None:
                     errors.append(f"Line {line_no}: qualification record needs correct_label in {VALID_LABELS}")
                     continue
                 if not qualification and (

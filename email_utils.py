@@ -327,7 +327,7 @@ def send_test_receipt_email(user, app_url, lang, update=False, app=None, backgro
 
 
 def send_test_submission_notification(user, score, total, app_url, app=None, background=True,
-                                      cc_email='aaddira@gmail.com'):
+                                      cc_email='aaddira@gmail.com', update=False):
     """Notify admins that a user submitted their qualification test."""
     from models import User
     from auth import get_admin_emails
@@ -355,8 +355,8 @@ def send_test_submission_notification(user, score, total, app_url, app=None, bac
     status_color = '#059669' if percentage >= 80 else '#dc2626'
 
     html_content = f"""
-    <h2>📝 New Qualification Test Submission</h2>
-    <p>A user has submitted their qualification test for review.</p>
+    <h2>📝 {'Updated' if update else 'New'} Qualification Test Submission</h2>
+    <p>{'A user has RE-SUBMITTED (edited) their qualification test. The review screen shows the latest version.' if update else 'A user has submitted their qualification test for review.'}</p>
 
     <div style="background: #f3f4f6; padding: 16px; border-radius: 6px; margin: 16px 0; border-left: 4px solid {status_color};">
         <p><strong>User:</strong> {user.wiki_username or user.email}</p>
@@ -375,7 +375,7 @@ def send_test_submission_notification(user, score, total, app_url, app=None, bac
 
     return send_email(
         primary_email,
-        f"[TEST SUBMISSION] {status} - {user.wiki_username or user.email} ({percentage:.0f}%)",
+        f"[TEST {'RE-SUBMISSION' if update else 'SUBMISSION'}] {status} - {user.wiki_username or user.email} ({percentage:.0f}%)",
         html_content,
         cc_email=cc_list if cc_list else None,
         app=app,

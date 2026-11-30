@@ -478,13 +478,12 @@ def api_test_submit():
 
         current_app.logger.info(f"Test {'submitted' if first_submission else 're-submitted'} by user {user.id} (score {correct}/{total}, visible to admins only)")
 
-        # Notify admins of a NEW submission (edits are picked up by the review screen, which shows the latest batch)
-        if first_submission:
-            try:
-                app_url = current_app.config.get("APP_URL", "https://wikifactcheck.up.railway.app")
-                send_test_submission_notification(user, correct, total, app_url)
-            except Exception as e:
-                current_app.logger.warning(f"Failed to send test submission notification: {str(e)}")
+        # Notify admins of every submission, including re-submissions (edits)
+        try:
+            app_url = current_app.config.get("APP_URL", "https://wikifactcheck.up.railway.app")
+            send_test_submission_notification(user, correct, total, app_url, update=not first_submission)
+        except Exception as e:
+            current_app.logger.warning(f"Failed to send test submission notification: {str(e)}")
 
         # Receipt to the participant after EVERY submission or edit, in the language of the test they took
         try:

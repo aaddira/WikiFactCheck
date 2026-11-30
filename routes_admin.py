@@ -704,7 +704,7 @@ def api_test_submission_approve(user_id):
     )
     db.session.commit()
 
-    # Send approval email (async, non-blocking)
+    # Send approval email (same SMTP path as the other emails; logs delivery)
     send_approval_email(user)
 
     return jsonify({
@@ -730,6 +730,8 @@ def api_test_submission_reject(user_id):
     custom_reason = (data.get("reason") or "").strip()  # admin-written; None -> standard reason in the user's language
     reason = custom_reason or "Your test submission was not approved. Please review the instructions and retake the test."
 
+    email_language_for_test = test_email_language(user)  # must be read before the submissions are deleted
+
     # Snapshot latest submission answers before deletion
     _, answers = get_latest_test_submission_answers(user_id)
 
@@ -754,7 +756,7 @@ def api_test_submission_reject(user_id):
     db.session.commit()
 
     # Send rejection email (async, non-blocking)
-    send_rejection_email(user, custom_reason or None)
+    send_rejection_email(user, custom_reason or None, lang=email_language_for_test)
 
     return jsonify({
         "status": "rejected",
@@ -763,130 +765,38 @@ def api_test_submission_reject(user_id):
     })
 
 
-def send_approval_email(user):
-    """Send approval email to user (non-blocking, background thread)."""
-    from flask import current_app
-    import os
-    import threading
-    from sendgrid import SendGridAPIClient
-
-    app = current_app._get_current_object()
-    config = {
-        'api_key': os.getenv('SENDGRID_API_KEY'),
-        'from_email': os.getenv('SENDGRID_FROM_EMAIL', 'noreply@wikifactcheck.com'),
-        'app_url': app.config.get('APP_URL'),
-        'user_email': user.email,
-        'cc_admin': os.getenv("MAIL_CC_ADMIN", "").strip()
-    }
-
-    # Rendered on the request thread, in the user's chosen EMAIL language (not the admin's UI language).
-    from email_templates import email_lang, render_approval
-    email_subject, html_content = render_approval(user, config['app_url'], email_lang(user))
-
-    def _send_in_background():
-        try:
-            with app.app_context():
-                sg = SendGridAPIClient(config['api_key'])
-
-                to_list = [{"email": config['user_email']}]
-                cc_list = []
-                if config['cc_admin']:
-                    cc_list.append({"email": config['cc_admin']})
-
-                payload = {
-                    "personalizations": [
-                        {
-                            "to": to_list,
-                            "cc": cc_list if cc_list else None,
-                            "subject": email_subject
-                        }
-                    ],
-                    "from": {"email": config['from_email']},
-                    "content": [
-                        {
-                            "type": "text/html",
-                            "value": html_content
-                        }
-                    ]
-                }
-
-                # Remove None values
-                if not payload['personalizations'][0]['cc']:
-                    del payload['personalizations'][0]['cc']
-
-                response = sg.client.mail.send.post(request_body=payload)
-                app.logger.info(f"Approval email sent to {config['user_email']} (status: {response.status_code})")
-        except Exception as e:
-            app.logger.error(f"Error sending approval email to {config['user_email']}: {type(e).__name__}: {str(e)}")
-
-    thread = threading.Thread(target=_send_in_background, daemon=True)
-    thread.start()
+def test_email_language(user):
+    """Language for test-outcome emails: the language of the test the participant took (so an Arabic test
+    never gets an English decision email); falls back to their email-language preference."""
+    from email_templates import email_lang
+    from i18n import catalog
+    sub = TestSubmission.query.filter_by(user_id=user.id, is_submitted=True).order_by(TestSubmission.created_at.desc()).first()
+    pair = Pair.query.get(sub.pair_id) if sub else None
+    return catalog.normalize_lang(pair.language) if pair and pair.language else email_lang(user)
 
 
-def send_rejection_email(user, reason):
-    """Send rejection email to user (non-blocking, background thread)."""
-    from flask import current_app
-    import os
-    import threading
-    from sendgrid import SendGridAPIClient
+def _send_decision_email(user, subject, html_content, kind):
+    """Send via the same SMTP transport as the confirmation/receipt emails (the old SendGrid path needed a
+    SENDGRID_API_KEY that is not configured, so decisions failed silently). CC the admin like other mails."""
+    from email_utils import send_email
+    cc = os.getenv("MAIL_CC_ADMIN", "").strip() or "aaddira@gmail.com"
+    ok = send_email(user.email, subject, html_content, cc_email=cc, app=current_app._get_current_object(), background=True)
+    current_app.logger.info(f"{kind} email to {user.email}: queued (delivery result is in the SMTP log line)")
+    return ok
 
-    app = current_app._get_current_object()
-    config = {
-        'api_key': os.getenv('SENDGRID_API_KEY'),
-        'from_email': os.getenv('SENDGRID_FROM_EMAIL', 'noreply@wikifactcheck.com'),
-        'app_url': app.config.get('APP_URL'),
-        'user_email': user.email,
-        'reason': reason,
-        'cc_admin': os.getenv("MAIL_CC_ADMIN", "").strip()
-    }
 
-    # Rendered on the request thread, in the user's chosen EMAIL language (not the admin's UI language).
-    from email_templates import email_lang, render_rejection
-    email_subject, html_content = render_rejection(
-        user, config['app_url'], email_lang(user), reason=config['reason'])
+def send_approval_email(user, lang=None):
+    """Send the approval email to the participant, in the language of the test they took."""
+    from email_templates import render_approval
+    subject, html_content = render_approval(user, current_app.config.get("APP_URL"), lang or test_email_language(user))
+    return _send_decision_email(user, subject, html_content, "Approval")
 
-    def _send_in_background():
-        try:
-            with app.app_context():
-                sg = SendGridAPIClient(config['api_key'])
 
-                to_list = [{"email": config['user_email']}]
-                cc_list = []
-                if config['cc_admin']:
-                    cc_list.append({"email": config['cc_admin']})
-
-                payload = {
-                    "personalizations": [
-                        {
-                            "to": to_list,
-                            "cc": cc_list if cc_list else None,
-                            "subject": email_subject
-                        }
-                    ],
-                    "from": {"email": config['from_email']},
-                    "content": [
-                        {
-                            "type": "text/html",
-                            "value": html_content
-                        }
-                    ]
-                }
-
-                # Remove None values
-                if not payload['personalizations'][0]['cc']:
-                    del payload['personalizations'][0]['cc']
-
-                response = sg.client.mail.send.post(request_body=payload)
-                app.logger.info(f"Rejection email sent to {config['user_email']} (status: {response.status_code})")
-        except Exception as e:
-            app.logger.error(f"Error sending rejection email to {config['user_email']}: {type(e).__name__}: {str(e)}")
-
-    thread = threading.Thread(target=_send_in_background, daemon=True)
-    thread.start()
-
-    # Start email send in background thread (non-blocking)
-    thread = threading.Thread(target=_send_in_background, daemon=True)
-    thread.start()
+def send_rejection_email(user, reason, lang=None):
+    """Send the rejection email to the participant, in the language of the test they took."""
+    from email_templates import render_rejection
+    subject, html_content = render_rejection(user, current_app.config.get("APP_URL"), lang or test_email_language(user), reason=reason)
+    return _send_decision_email(user, subject, html_content, "Rejection")
 
 
 # ============================================================================

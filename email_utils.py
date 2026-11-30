@@ -358,9 +358,6 @@ def send_test_submission_notification(user, score, total, app_url, app=None, bac
 
     <p><a href="{review_link}" style="background: #059669; color: white; padding: 12px 24px; border-radius: 6px; text-decoration: none; display: inline-block; font-weight: bold;">Review in Admin Panel</a></p>
 
-    <p style="color: #666; font-size: 14px;">
-        {'⚠️ <strong>Below threshold:</strong> This submission scored below 80%. Please review carefully and contact user if needed.' if percentage < 80 else '✓ <strong>Passed:</strong> This submission passed the 80% threshold. Consider approving to grant annotation access.'}
-    </p>
     """
 
     primary_email = admin_emails[0]

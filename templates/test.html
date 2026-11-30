@@ -19,6 +19,12 @@
         </p>
     </div>
 
+    {% if edit_mode and not preview_mode %}
+    <div class="bg-emerald-50 border-s-4 border-emerald-500 p-5 mb-6 rounded">
+        <p class="text-emerald-900 text-sm">{{ t('qt.edit_banner') }}</p>
+    </div>
+    {% endif %}
+
     <div id="status-container"></div>
 
     {% if not test_pairs %}
@@ -136,39 +142,30 @@
                 class="w-full bg-emerald-600 dark:bg-emerald-600 text-white py-3 rounded-lg font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-500 transition"
                 {% if preview_mode %}disabled style="opacity: 0.6; cursor: not-allowed;"{% endif %}
             >
-                {% if preview_mode %}{{ t('qt.submit_preview') }}{% else %}{{ t('qt.submit') }}{% endif %}
+                {% if preview_mode %}{{ t('qt.submit_preview') }}{% elif edit_mode %}{{ t('qt.update_submit') }}{% else %}{{ t('qt.submit') }}{% endif %}
             </button>
         </div>
     </form>
     {% endif %}
 
-    <!-- Results (shown after submission) -->
-    <div id="resultsContainer" class="hidden">
-        <div class="bg-white dark:bg-gray-800 rounded-lg shadow p-8">
-            <h2 class="text-2xl font-bold mb-4 dark:text-white">{{ t('qt.results_heading') }}</h2>
-
-            <div id="scoreSection" class="mb-6 p-6 rounded-lg" style="">
-                <div class="text-5xl font-bold mb-2 dark:text-white" id="scoreDisplay" dir="ltr" style="text-align: start;">—</div>
-                <div class="text-xl mb-4 dark:text-white" id="scoreMessage">—</div>
-                <p class="text-gray-600 dark:text-gray-300" id="scoreDetails">—</p>
-            </div>
-
-            <div id="resultActions" class="flex gap-4">
-                <button
-                    onclick="location.reload()"
-                    class="flex-1 bg-emerald-600 dark:bg-emerald-600 text-white py-2 rounded-lg font-semibold hover:bg-emerald-700 dark:hover:bg-emerald-500 transition"
-                >
-                    {{ t('qt.retake') }}
-                </button>
-            </div>
-        </div>
-    </div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script src="{{ url_for('static', filename='js/fact_utils.js') }}"></script>
 <script>
+// A participant who already submitted sees their saved answers again and may change them.
+const PREFILL = {{ (prefill or {})|tojson }};
+document.addEventListener('DOMContentLoaded', function() {
+    Object.entries(PREFILL).forEach(function([pairId, label]) {
+        const input = document.querySelector('input[name="answer_' + pairId + '"]');
+        if (!input) return;
+        document.querySelectorAll('input[name="answer_' + pairId + '"]').forEach(function(radio) {
+            radio.checked = (radio.value === label);
+        });
+    });
+});
+
 // Format passages to highlight <fact> tags (matches annotate.html)
 document.addEventListener('DOMContentLoaded', function() {
     // Find all passage divs and highlight facts
@@ -218,42 +215,11 @@ async function submitTest() {
             return;
         }
 
-        // Show results
-        showResults(data);
+        // No score or verdict is shown: the participant goes to the "under review" page,
+        // where they can still review and edit what they submitted.
+        window.location.href = "/test/results";
     } catch (error) {
         showStatus("error", i18n("js.error_prefix", { msg: error.message }));
-    }
-}
-
-function showResults(data) {
-    document.getElementById("testForm").classList.add("hidden");
-    document.getElementById("resultsContainer").classList.remove("hidden");
-
-    const scoreSection = document.getElementById("scoreSection");
-    const passed = data.passed;
-
-    if (passed) {
-        scoreSection.style.background = "#dcfce7";
-        scoreSection.style.borderInlineStart = "4px solid #22c55e";
-    } else {
-        scoreSection.style.background = "#fee2e2";
-        scoreSection.style.borderInlineStart = "4px solid #ef4444";
-    }
-
-    document.getElementById("scoreDisplay").textContent = `${data.score}/${data.total}`;
-    document.getElementById("scoreMessage").textContent = passed ? i18n("js.qt_passed") : i18n("js.qt_failed");
-    document.getElementById("scoreDetails").textContent = passed
-        ? i18n("js.qt_passed_details")
-        : i18n("js.qt_failed_details", { pct: data.score_pct, threshold: data.threshold_pct });
-
-    if (passed) {
-        setTimeout(() => {
-            location.href = "/annotate";
-        }, 2000);
-    } else {
-        const actionDiv = document.getElementById("resultActions");
-        const retakeBtn = actionDiv.querySelector("button");
-        retakeBtn.focus();
     }
 }
 

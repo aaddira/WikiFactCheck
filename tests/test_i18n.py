@@ -675,3 +675,62 @@ class CitationLinkTests(AnnotatorBase, unittest.TestCase):
         rows = c.get("/admin/audit/citations").get_json()
         row = next(r for r in rows if r["name"] == "cl-audit")
         self.assertEqual((row["missing_url"], row["missing_url_pair_ids"]), (1, ["aud1"]))
+
+
+class AfterSubmissionTests(AnnotatorBase, unittest.TestCase):
+    """After submitting the qualification test: no score/verdict, 'under review' wording, answers stay editable."""
+
+    DATA_WORDS = {"fact"}
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        seed_qualification_sets(cls.main)
+
+    def ar_pair_id(self):
+        with self.main.app.app_context():
+            return self.main.Pair.query.filter_by(pair_id="qt-ar-1").one().id
+
+    def test_submit_shows_no_result_and_answers_stay_editable(self):
+        uid = self.make_user("after_submit@example.com", "ar", False)
+        c = self.login(uid)
+        pid = self.ar_pair_id()
+
+        first = c.post("/api/test/submit", json={"answers": {str(pid): "Supported"}})
+        self.assertEqual(first.status_code, 200)
+        body = first.get_json()
+        self.assertEqual(set(body), {"status", "message"})                 # no score, percentage, threshold or pass flag
+        self.assertEqual(body["status"], "submitted")
+
+        results = c.get("/test/results").get_data(as_text=True)
+        self.assertIn("قيد المراجعة", results)                              # the approved 'Under Review' wording
+        self.assertIn("شكرًا لإرسالك الإجابات", results)
+        self.assertIn("من يوم إلى يومي عمل", results)
+        self.assertIn("مراجعة إجاباتي أو تعديلها", results)                 # edit option
+        for forbidden in ("درجتك", "/ 5", "درجة النجاح", "إعادة الاختبار", "80%", "٨٠"):
+            self.assertNotIn(forbidden, results)
+
+        edit = c.get("/test/post-login").get_data(as_text=True)            # review page: saved answer pre-selected, banner shown
+        self.assertIn("أُرسلت إجاباتك بالفعل وهي محفوظة", edit)
+        self.assertIn("تحديث إجاباتي", edit)
+        self.assertRegex(edit, r'const PREFILL = \{\s*"%d":\s*"Supported"\s*\}' % pid)
+
+        second = c.post("/api/test/submit", json={"answers": {str(pid): "Mixed"}})   # revise and resubmit
+        self.assertEqual(second.status_code, 200)
+        self.assertEqual(set(second.get_json()), {"status", "message"})
+        self.assertRegex(c.get("/test/post-login").get_data(as_text=True), r'const PREFILL = \{\s*"%d":\s*"Mixed"\s*\}' % pid)
+        with self.main.app.app_context():                                  # admins review the latest batch
+            batches = {s.submission_batch_id for s in self.main.TestSubmission.query.filter_by(user_id=uid)}
+            self.assertEqual(len(batches), 2)
+
+    def test_english_results_page_has_no_score(self):
+        uid = self.make_user("after_submit_en@example.com", "en", False)
+        with self.main.app.app_context():
+            u = self.main.db.session.get(self.main.User, uid)
+            u.test_submitted = True; u.qualification_score = 4
+            self.main.db.session.commit()
+        text = self.login(uid).get("/test/results").get_data(as_text=True)
+        self.assertIn("Under Review", text)
+        self.assertIn("Review or edit my responses", text)
+        for forbidden in ("Your Score", "/ 5", "threshold", "Retake"):
+            self.assertNotIn(forbidden, text)

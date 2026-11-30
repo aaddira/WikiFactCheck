@@ -319,11 +319,6 @@
                         <input type="number" id="config-min-samples" value="300" min="1" class="w-full px-3 py-2 border rounded-lg">
                     </div>
 
-                    <div class="form-field">
-                        <label>Qualification Threshold (%)</label>
-                        <input type="number" id="config-qualification" value="80" min="0" max="100" class="w-full px-3 py-2 border rounded-lg">
-                    </div>
-
                     <div class="form-field col-span-2">
                         <label>Domain Distribution (JSON)</label>
                         <textarea id="config-domain-dist" rows="4" class="w-full px-3 py-2 border rounded-lg font-mono text-sm">{"medicine": 50, "history": 30, "animals": 15, "artists": 5}</textarea>
@@ -909,7 +904,6 @@ async function loadConfig() {
         document.getElementById("config-max-annotations").value = data.MAX_ANNOTATIONS_PER_USER || "";
         document.getElementById("config-annotators-per-sample").value = data.ANNOTATORS_PER_SAMPLE || 3;
         document.getElementById("config-min-samples").value = data.MIN_SAMPLES_FOR_TARGET || 300;
-        document.getElementById("config-qualification").value = data.QUALIFICATION_THRESHOLD || 80;
         document.getElementById("config-domain-dist").value = JSON.stringify(data.DOMAIN_DISTRIBUTION, null, 2);
         document.getElementById("config-cap-enabled").checked = data.ANNOTATOR_CAP_ENABLED !== "false";
         document.getElementById("config-session-timeout").value = data.SESSION_TIMEOUT_MINUTES || 10080;
@@ -924,7 +918,6 @@ async function saveConfig() {
             MAX_ANNOTATIONS_PER_USER: document.getElementById("config-max-annotations").value || null,
             ANNOTATORS_PER_SAMPLE: document.getElementById("config-annotators-per-sample").value,
             MIN_SAMPLES_FOR_TARGET: document.getElementById("config-min-samples").value,
-            QUALIFICATION_THRESHOLD: document.getElementById("config-qualification").value,
             DOMAIN_DISTRIBUTION: JSON.parse(document.getElementById("config-domain-dist").value),
             ANNOTATOR_CAP_ENABLED: document.getElementById("config-cap-enabled").checked ? "true" : "false",
             SESSION_TIMEOUT_MINUTES: document.getElementById("config-session-timeout").value,

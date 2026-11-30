@@ -455,6 +455,16 @@ def login_page():
     return render_template("login.html")
 
 
+def _test_edit_context(user):
+    """Template context for the qualification test: a participant who already submitted sees their saved
+    answers again (and may revise them) until the team decides."""
+    if not user.test_submitted:
+        return {"edit_mode": False, "prefill": {}}
+    submissions = TestSubmission.query.filter_by(user_id=user.id, is_submitted=True).order_by(TestSubmission.created_at.desc()).all()
+    latest_batch = submissions[0].submission_batch_id if submissions else None
+    return {"edit_mode": True, "prefill": {s.pair_id: s.label for s in submissions if s.submission_batch_id == latest_batch}}
+
+
 @app.route("/test/post-login")
 @login_required
 def test_post_login_page():
@@ -495,7 +505,7 @@ def test_post_login_page():
         test_pairs = []
 
     # Use the same test.html template as /test route for consistency
-    return render_template("test.html", test_pairs=test_pairs)
+    return render_template("test.html", test_pairs=test_pairs, **_test_edit_context(user))
 
 
 @app.route("/test/results")
@@ -617,7 +627,7 @@ def test_page():
         test_pairs = Pair.query.filter_by(is_test_sample=True, language=content_lang()).all()
         current_app.logger.info(f"  Legacy system returned {len(test_pairs)} samples")
 
-    return render_template("test.html", test_pairs=test_pairs)
+    return render_template("test.html", test_pairs=test_pairs, **_test_edit_context(user))
 
 
 @app.route("/annotate")

@@ -468,34 +468,27 @@ def api_test_submit():
             )
             db.session.add(submission)
 
-        # Mark user test as submitted for admin review
+        # Mark user test as submitted for admin review (a participant may re-submit to revise: latest batch wins)
+        first_submission = not user.test_submitted
         user.test_submitted = True
         user.test_submission_date = datetime.utcnow()
         user.qualification_score = correct
 
         db.session.commit()
 
-        # Calculate results
-        threshold_pct = 80  # Passing threshold
-        score_pct = int((correct / total * 100)) if total > 0 else 0
-        passed = score_pct >= threshold_pct
+        current_app.logger.info(f"Test {'submitted' if first_submission else 're-submitted'} by user {user.id} (score {correct}/{total}, visible to admins only)")
 
-        current_app.logger.info(f"Test submission for user {user.id}: {correct}/{total} ({score_pct}%) - {'PASS' if passed else 'FAIL'}")
+        # Notify admins of a NEW submission (edits are picked up by the review screen, which shows the latest batch)
+        if first_submission:
+            try:
+                app_url = current_app.config.get("APP_URL", "https://wikifactcheck.up.railway.app")
+                send_test_submission_notification(user, correct, total, app_url)
+            except Exception as e:
+                current_app.logger.warning(f"Failed to send test submission notification: {str(e)}")
 
-        # Send notification to admins
-        try:
-            app_url = current_app.config.get("APP_URL", "https://wikifactcheck.up.railway.app")
-            send_test_submission_notification(user, correct, total, app_url)
-        except Exception as e:
-            current_app.logger.warning(f"Failed to send test submission notification: {str(e)}")
-
+        # Participants never see a score or verdict: the team reviews every submission.
         return jsonify({
             "status": "submitted",
-            "score": correct,
-            "total": total,
-            "score_pct": score_pct,
-            "threshold_pct": threshold_pct,
-            "passed": passed,
             "message": str(t("api.msg_test_submitted"))
         })
 

@@ -206,7 +206,6 @@ def seed_default_config():
         "DOMAIN_DISTRIBUTION": json.dumps(
             {"medicine": 50, "history": 30, "animals": 15, "artists": 5}
         ),
-        "QUALIFICATION_THRESHOLD": "80",
         "ANNOTATOR_CAP_ENABLED": "true",
         "SESSION_TIMEOUT_MINUTES": "10080",
     }

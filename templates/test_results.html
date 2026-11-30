@@ -15,9 +15,6 @@
                 <p>
                     {{ t('qr.approved_text') }}
                 </p>
-                <p class="font-semibold">
-                    {{ t('qr.score_label') }} <span class="text-2xl" dir="ltr">{{ user.qualification_score }}/5</span>
-                </p>
                 <p class="text-sm">
                     {{ t('qr.approved_on', date=(user.test_approval_date|loc_date) if user.test_approval_date else t('common.recently')) }}
                 </p>
@@ -87,21 +84,6 @@
                 </div>
             </div>
 
-            {% if user.qualification_score %}
-            <div class="border-b pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.your_score') }}</label>
-                <div class="text-gray-900 text-lg">
-                    {{ t('qr.score_correct', score=user.qualification_score) }}
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="pb-4">
-                <label class="block text-sm font-semibold text-gray-700 mb-1">{{ t('qr.important_note') }}</label>
-                <p class="text-gray-900 text-sm">
-                    {{ t('qr.note_text') }}
-                </p>
-            </div>
         </div>
 
         <!-- Action buttons -->
@@ -113,75 +95,29 @@
                 {{ t('common.return_home') }}
             </button>
             {% if not user.test_approved_by_admin %}
-            <button
-                onclick="confirmRetake()"
-                class="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
+            <a
+                href="{{ url_for('test_post_login_page') }}"
+                class="flex-1 bg-emerald-600 text-white py-2 rounded-lg font-semibold hover:bg-emerald-700 transition text-center"
             >
-                {{ t('qt.retake') }}
-            </button>
+                {{ t('qr.edit_cta') }}
+            </a>
             {% endif %}
         </div>
 
         {% if not user.test_approved_by_admin %}
         <p class="text-xs text-gray-600 mt-4 text-center">
-            {{ t('qr.retake_warning') }}
+            {{ t('qr.edit_note') }}
         </p>
         {% endif %}
     </div>
 </div>
 
-<!-- Retake confirmation modal -->
-<div id="retakeModal" class="hidden fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-    <div class="bg-white rounded-lg shadow-lg p-8 max-w-md">
-        <h3 class="text-xl font-bold text-gray-900 mb-4">{{ t('qr.modal_title') }}</h3>
-        <p class="text-gray-600 mb-6">
-            {{ t('qr.modal_warning') }}
-        </p>
-        <div class="flex gap-4">
-            <button
-                onclick="closeModal()"
-                class="flex-1 bg-gray-300 text-gray-900 py-2 rounded-lg font-semibold hover:bg-gray-400 transition"
-            >
-                {{ t('common.cancel') }}
-            </button>
-            <button
-                onclick="retakeTest()"
-                class="flex-1 bg-red-600 text-white py-2 rounded-lg font-semibold hover:bg-red-700 transition"
-            >
-                {{ t('qr.yes_retake') }}
-            </button>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
 <script>
-    function confirmRetake() {
-        document.getElementById("retakeModal").classList.remove("hidden");
-    }
-
-    function closeModal() {
-        document.getElementById("retakeModal").classList.add("hidden");
-    }
-
-    function retakeTest() {
-        closeModal();
-        // Reset test submission state and redirect to test page
-        fetch("/api/test/retake", { method: "POST" })
-            .then(() => {
-                window.location.href = "{{ url_for('test_post_login_page') }}";
-            })
-            .catch(err => alert(i18n("js.error_prefix", { msg: err.message })));
-    }
-
     function goHome() {
         window.location.href = "/";
     }
-
-    // Close modal when clicking outside
-    document.getElementById("retakeModal").addEventListener("click", function(e) {
-        if (e.target === this) closeModal();
-    });
 </script>
 {% endblock %}

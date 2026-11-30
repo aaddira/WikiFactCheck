@@ -704,14 +704,17 @@ class AfterSubmissionTests(AnnotatorBase, unittest.TestCase):
 
         results = c.get("/test/results").get_data(as_text=True)
         self.assertIn("قيد المراجعة", results)                              # the approved 'Under Review' wording
-        self.assertIn("شكرًا لإرسالك الإجابات", results)
-        self.assertIn("من يوم إلى يومي عمل", results)
+        self.assertIn("شكرًا لتقديم اختبار التأهيل", results)
+        self.assertIn("خلال 3 أيام", results)
+        self.assertNotIn("البحثي", results)
         self.assertIn("مراجعة إجاباتي أو تعديلها", results)                 # edit option
         for forbidden in ("درجتك", "/ 5", "درجة النجاح", "إعادة الاختبار", "80%", "٨٠"):
             self.assertNotIn(forbidden, results)
 
         edit = c.get("/test/post-login").get_data(as_text=True)            # review page: saved answer pre-selected, banner shown
-        self.assertIn("أُرسلت إجاباتك بالفعل وهي محفوظة", edit)
+        self.assertIn("أُرسِلَتْ إجاباتك سلفًا وهي محفوظة", edit)
+        self.assertIn("فريق المشروع", edit)
+        self.assertNotIn("البحثي", edit)
         self.assertIn("تحديث إجاباتي", edit)
         self.assertRegex(edit, r'const PREFILL = \{\s*"%d":\s*"Supported"\s*\}' % pid)
 
@@ -734,3 +737,12 @@ class AfterSubmissionTests(AnnotatorBase, unittest.TestCase):
         self.assertIn("Review or edit my responses", text)
         for forbidden in ("Your Score", "/ 5", "threshold", "Retake"):
             self.assertNotIn(forbidden, text)
+
+
+class NoResearchTeamWordingTests(unittest.TestCase):
+    """The team is called the 'Project Team' (فريق المشروع) everywhere users can read it."""
+
+    def test_no_research_team_in_either_catalog(self):
+        for lang, catalog_ in catalog.load_catalogs().items():
+            hits = [k for k, v in catalog_.items() if re.search(r"research team|البحثي(?!ة)|فريق البحث", str(v), re.I)]
+            self.assertEqual(hits, [], f"{lang}: 'research team' wording left in {hits}")

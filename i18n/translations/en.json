@@ -414,5 +414,14 @@
   "qr.edit_cta": "Review or edit my responses",
   "qr.edit_note": "Your responses have already been submitted. You can review and revise them before the project team makes a decision.",
   "qt.edit_banner": "Your responses have already been submitted and saved. You can change any answer below and resubmit; the project team will review the latest version.",
-  "qt.update_submit": "Update my responses"
+  "qt.update_submit": "Update my responses",
+  "email.testsub.subject.first": "WikiFactCheck: We received your qualification test",
+  "email.testsub.subject.update": "WikiFactCheck: Your qualification test was updated",
+  "email.testsub.heading.first": "Your qualification test was received",
+  "email.testsub.heading.update": "Your updated responses were received",
+  "email.testsub.p1.first": "Thank you for submitting the qualification test. Our project team will evaluate your responses to ensure consistency with our annotation protocol.",
+  "email.testsub.p1.update": "We received the updated version of your qualification test. The project team will review this latest version.",
+  "email.testsub.timeline": "<strong>Expected decision timeline:</strong> within 3 days. We will notify you of the outcome by email, so please check your inbox and spam folder.",
+  "email.testsub.edit": "Your responses are already submitted, but you can still review and edit them until the project team makes a decision:",
+  "email.testsub.cta": "Review or edit my responses"
 }

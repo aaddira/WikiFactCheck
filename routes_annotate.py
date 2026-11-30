@@ -2,7 +2,7 @@ from flask import Blueprint, jsonify, request, current_app
 from models import db, User, Pair, Annotation, Config, TestSubmission, Skip, TestSampleSet, TestSampleSetMembership
 from auth import login_required, get_current_user, admin_required
 from assignment import get_next_pair, release_claim, get_annotators_per_sample
-from email_utils import send_test_submission_notification
+from email_utils import send_test_submission_notification, send_test_receipt_email
 from i18n.web import t
 from data_language import content_lang
 from datetime import datetime
@@ -485,6 +485,13 @@ def api_test_submit():
                 send_test_submission_notification(user, correct, total, app_url)
             except Exception as e:
                 current_app.logger.warning(f"Failed to send test submission notification: {str(e)}")
+
+        # Receipt to the participant after EVERY submission or edit, in the language of the test they took
+        try:
+            app_url = current_app.config.get("APP_URL", "https://wikifactcheck.up.railway.app")
+            send_test_receipt_email(user, app_url, active_set.language, update=not first_submission)
+        except Exception as e:
+            current_app.logger.warning(f"Failed to send test receipt email: {str(e)}")
 
         # Participants never see a score or verdict: the team reviews every submission.
         return jsonify({

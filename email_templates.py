@@ -163,3 +163,30 @@ def render_rejection(user, app_url, lang, reason=None):
         p3=tr("email.rejection.p3"),
     )
     return tr("email.rejection.subject"), _layout(lang, body)
+
+
+def render_test_submission_receipt(user, app_url, lang, *, update=False):
+    """Participant-facing receipt for the qualification test (first submission or an edit), with the edit link.
+    No score or verdict is ever included."""
+    tr = lambda key, **p: catalog.translate(key, lang, **p)
+    kind = "update" if update else "first"
+    link = f"{app_url}/test/post-login"
+    body = Markup(
+        """<h2>{heading}</h2>
+<p>{hi}</p>
+<p>{p1}</p>
+<p>{timeline}</p>
+<p>{edit}</p>
+<p style="margin: 20px 0;"><a href="{link}" class="button">{cta}</a></p>
+{footer}"""
+    ).format(
+        heading=tr(f"email.testsub.heading.{kind}"),
+        hi=tr("email.hi", name=_name(user)),
+        p1=tr(f"email.testsub.p1.{kind}"),
+        timeline=Markup(tr("email.testsub.timeline")),
+        edit=tr("email.testsub.edit"),
+        link=link,
+        cta=tr("email.testsub.cta"),
+        footer=_footer(lang, app_url),
+    )
+    return tr(f"email.testsub.subject.{kind}"), _layout(lang, body)

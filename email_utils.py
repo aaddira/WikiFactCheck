@@ -316,6 +316,16 @@ def send_weekly_digest_email(user, app_url, app=None, background=True):
     )
 
 
+def send_test_receipt_email(user, app_url, lang, update=False, app=None, background=True):
+    """Confirm to the PARTICIPANT that their qualification test (or an edit of it) was received.
+    `lang` is the language of the test they took, so an Arabic test always gets an Arabic email."""
+    from email_templates import render_test_submission_receipt
+    from i18n import catalog
+
+    subject, html_content = render_test_submission_receipt(user, app_url, catalog.normalize_lang(lang), update=update)
+    return send_email(user.email, subject, html_content, app=app, background=background)
+
+
 def send_test_submission_notification(user, score, total, app_url, app=None, background=True,
                                       cc_email='aaddira@gmail.com'):
     """Notify admins that a user submitted their qualification test."""

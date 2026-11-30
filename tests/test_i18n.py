@@ -746,3 +746,27 @@ class NoResearchTeamWordingTests(unittest.TestCase):
         for lang, catalog_ in catalog.load_catalogs().items():
             hits = [k for k, v in catalog_.items() if re.search(r"research team|البحثي(?!ة)|فريق البحث", str(v), re.I)]
             self.assertEqual(hits, [], f"{lang}: 'research team' wording left in {hits}")
+
+
+class TestReceiptEmailTests(unittest.TestCase):
+    """Participant receipt: every submission/edit, one language only, edit link, no score."""
+
+    def _render(self, lang, update):
+        import email_templates as et
+        class U: wiki_username = "Sam"; email = "s@example.com"; email_language = "en"
+        return et.render_test_submission_receipt(U(), "https://x.example", lang, update=update)
+
+    def test_arabic_receipt_is_arabic_only_with_edit_link(self):
+        for update in (False, True):
+            subject, html = self._render("ar", update)
+            html = str(html)
+            self.assertIn("خلال 3 أيام", html)
+            self.assertIn("https://x.example/test/post-login", html)
+            self.assertNotIn("Thank you", html)
+            self.assertNotIn("Best regards", html)
+            self.assertRegex(subject, r"[\u0600-\u06FF]")
+
+    def test_english_receipt_mentions_3_days_and_edit(self):
+        subject, html = self._render("en", True)
+        self.assertIn("within 3 days", str(html))
+        self.assertIn("/test/post-login", str(html))

@@ -292,6 +292,25 @@ class AnnotatorWebTests(AnnotatorBase, unittest.TestCase):
         js = open("static/js/theme.js", encoding="utf-8").read()
         self.assertNotIn("matchMedia", js)
 
+    def test_language_entry_urls(self):
+        c = self.main.app.test_client()
+        r = c.get("/ar")
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(r.headers["Location"], "/")
+        self.assertIn("lang=ar", r.headers["Set-Cookie"])
+        r = c.get("/ar/register?x=1")
+        self.assertEqual(r.headers["Location"], "/register?x=1")
+        self.assertIn('dir="rtl"', c.get("/register").get_data(as_text=True))
+        r = self.main.app.test_client().get("/ar//evil.com")
+        self.assertTrue(r.headers["Location"].startswith("/") and not r.headers["Location"].startswith("//"))
+        self.assertEqual(self.main.app.test_client().get("/fr").status_code, 404)
+
+    def test_light_theme_is_default(self):
+        html = self.main.app.test_client().get("/login").get_data(as_text=True)
+        self.assertNotIn("prefers-color-scheme: dark", html)
+        js = open("static/js/theme.js", encoding="utf-8").read()
+        self.assertNotIn("prefers-color-scheme", js.replace("// Light is the default; the system preference is deliberately ignored.", ""))
+
     def test_js_catalog_shipped_in_arabic(self):
         uid = self.make_user("js_ar@example.com", "ar", True)
         html = self.login(uid).get("/annotate").get_data(as_text=True)
@@ -770,3 +789,13 @@ class TestReceiptEmailTests(unittest.TestCase):
         subject, html = self._render("en", True)
         self.assertIn("within 3 days", str(html))
         self.assertIn("/test/post-login", str(html))
+
+
+class ArabicNoCalqueTests(unittest.TestCase):
+    """House style: no 'خاص بك' (calque of 'your'), no 'تم + مصدر', no 'بواسطة'."""
+
+    def test_banned_phrases(self):
+        import re
+        ar = catalog.load_catalogs()["ar"]
+        hits = [k for k, v in ar.items() if re.search(r"خاص(ة|ّ)? ?بك|الخاص|\bتم[ّ]? |بواسطة|بهذا الشكل", str(v))]
+        self.assertEqual(hits, [], hits)

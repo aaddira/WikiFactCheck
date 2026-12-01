@@ -1589,6 +1589,8 @@ def api_email_send_samples():
         ("6 approval", et.render_approval(sample_user, app_url, lang)),
         ("7 rejection", et.render_rejection(sample_user, app_url, lang)),
     ]
+    skip = {str(s) for s in (data.get("skip") or [])}   # sample numbers to leave out, e.g. [1, 2]
+    samples = [s for s in samples if s[0].split()[0] not in skip]
     app = current_app._get_current_object()
     for label, (subject, html) in samples:
         send_email(to, f"[SAMPLE {label}] {subject}", html, app=app, background=False)

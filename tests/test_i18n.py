@@ -799,3 +799,15 @@ class ArabicNoCalqueTests(unittest.TestCase):
         ar = catalog.load_catalogs()["ar"]
         hits = [k for k, v in ar.items() if re.search(r"خاص(ة|ّ)? ?بك|الخاص|\bتم[ّ]? |بواسطة|بهذا الشكل", str(v))]
         self.assertEqual(hits, [], hits)
+
+
+class RejectionEmailTests(unittest.TestCase):
+    def test_no_retake_invitation_in_either_language(self):
+        import email_templates as et
+        class U: wiki_username = "S"; email = "s@example.com"
+        for lang, forbidden in (("ar", ("إعادة الاختبار", "المحاولة مرة أخرى")), ("en", ("retake", "try again"))):
+            subject, html = et.render_rejection(U(), "https://x.example", lang, reason="custom admin text")
+            for word in forbidden:
+                self.assertNotIn(word, str(html))
+            self.assertNotIn("custom admin text", str(html))
+        self.assertIn("مع تحيّات فريق المشروع", str(et.render_rejection(U(), "https://x", "ar")[1]))

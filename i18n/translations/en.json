@@ -161,11 +161,8 @@
   "email.approval.thanks": "Thank you for contributing to this important research initiative!",
   "email.rejection.subject": "WikiFactCheck: Test Result",
   "email.rejection.heading": "Test Submission Review",
-  "email.rejection.p1": "Thank you for your submission and interest in contributing to our research. We have completed our initial review of your test responses.",
-  "email.rejection.status": "<strong>Status:</strong> {reason}",
-  "email.rejection.default_reason": "Your test submission was not approved. Please review the instructions and retake the test.",
-  "email.rejection.p2_html": "We encourage you to review the task instructions and retake the test at your convenience. <a href=\"{login_url}\">Log in to try again</a>",
-  "email.rejection.p3": "If you have any questions about the task requirements or need clarification, please contact our project team.",
+  "email.rejection.p1": "Thank you for submitting your responses and for your interest in contributing to our project. We appreciate the time you took to complete the test.",
+  "email.rejection.p3": "Thank you for your understanding.",
   "settings.lang_err_invalid": "Unsupported language",
   "unit.day.one": "{n} day",
   "unit.day.other": "{n} days",
@@ -423,5 +420,7 @@
   "email.testsub.p1.update": "We received the updated version of your qualification test. The project team will review this latest version.",
   "email.testsub.timeline": "<strong>Expected decision timeline:</strong> within 3 days. We will notify you of the outcome by email, so please check your inbox and spam folder.",
   "email.testsub.edit": "Your responses are already submitted, but you can still review and edit them until the project team makes a decision:",
-  "email.testsub.cta": "Review or edit my responses"
+  "email.testsub.cta": "Review or edit my responses",
+  "email.rejection.p2": "We regret to inform you that your result was not accepted into the project, given the limited number of opportunities to contribute. We thank you for your interest in joining our project and will contact you about future opportunities.",
+  "email.rejection.sign": "Kind regards,<br>The Project Team"
 }

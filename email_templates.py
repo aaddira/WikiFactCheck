@@ -143,26 +143,24 @@ def render_approval(user, app_url, lang):
 
 
 def render_rejection(user, app_url, lang, reason=None):
-    """`reason` is admin-written free text, inserted verbatim (escaped) in whatever language the
-    admin wrote it. Pass None to use the standard reason in the user's language."""
+    """Final decision for a participant who was not accepted. Fixed, courteous wording: it does NOT invite a
+    retake (failed participants are intentionally closed out). `reason` is accepted for compatibility but ignored."""
     tr = lambda key, **p: catalog.translate(key, lang, **p)
-    reason_text = (reason or "").strip() or tr("email.rejection.default_reason")
     body = Markup(
         """<h2>{heading}</h2>
 <p>{hi}</p>
 <p>{p1}</p>
-<p>{status}</p>
 <p>{p2}</p>
-<p>{p3}</p>"""
+<p>{p3}</p>
+<p>{sign}</p>"""
     ).format(
         heading=tr("email.rejection.heading"),
         hi=tr("email.hi", name=_name(user)),
-        p1=tr("email.rejection.p1"),
-        status=tr("email.rejection.status", reason=reason_text),
-        p2=tr("email.rejection.p2_html", login_url=f"{app_url}/"),
-        p3=tr("email.rejection.p3"),
+        p1=tr("email.rejection.p1"), p2=tr("email.rejection.p2"), p3=tr("email.rejection.p3"),
+        sign=Markup(tr("email.rejection.sign")),
     )
     return tr("email.rejection.subject"), _layout(lang, body)
+
 
 
 def render_test_submission_receipt(user, app_url, lang, *, update=False):

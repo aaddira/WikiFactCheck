@@ -1550,3 +1550,46 @@ def api_confirm_user_email(user_id):
     except Exception as e:
         current_app.logger.exception(f"Error confirming email for user {user_id}")
         return jsonify({"error": str(e)}), 500
+
+
+# ============================================================================
+# Email samples (admin only): see every participant email in one language
+# ============================================================================
+
+@admin_bp.route("/email/send-samples", methods=["POST"])
+@admin_required
+def api_email_send_samples():
+    """Send one sample of each participant email, in `lang`, to an ADMIN address (never to arbitrary recipients).
+
+    Body: {"to": "<admin email>", "lang": "ar"}. Subjects are prefixed so samples are easy to spot/delete.
+    """
+    from types import SimpleNamespace
+    from auth import get_admin_emails
+    from email_utils import send_email
+    import email_templates as et
+    from i18n import catalog
+
+    data = request.get_json() or {}
+    lang = catalog.normalize_lang(data.get("lang") or "ar")
+    allowed = {a.lower() for a in get_admin_emails()} | {"aaddira@gmail.com"} | {
+        u.email.lower() for u in User.query.filter_by(is_admin=True).all() if u.email}
+    to = (data.get("to") or "").strip()
+    if to.lower() not in allowed:
+        return jsonify({"error": "Samples can only be sent to an admin address"}), 400
+
+    app_url = current_app.config.get("APP_URL")
+    sample_user = SimpleNamespace(wiki_username="Sample User", email=to, email_language=lang)
+    link = f"{app_url}/confirm/SAMPLE-TOKEN"
+    samples = [
+        ("1 registration confirmation", et.render_confirmation(sample_user, link, app_url, lang)),
+        ("2 verification reminder", et.render_confirmation(sample_user, link, app_url, lang, reminder=True, days=7)),
+        ("3 username reminder", et.render_username_reminder(sample_user, app_url, lang)),
+        ("4 test received", et.render_test_submission_receipt(sample_user, app_url, lang)),
+        ("5 test updated", et.render_test_submission_receipt(sample_user, app_url, lang, update=True)),
+        ("6 approval", et.render_approval(sample_user, app_url, lang)),
+        ("7 rejection", et.render_rejection(sample_user, app_url, lang)),
+    ]
+    app = current_app._get_current_object()
+    for label, (subject, html) in samples:
+        send_email(to, f"[SAMPLE {label}] {subject}", html, app=app, background=False)
+    return jsonify({"status": "sent", "to": to, "lang": lang, "count": len(samples)})

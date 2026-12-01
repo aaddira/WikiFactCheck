@@ -1561,7 +1561,7 @@ def api_confirm_user_email(user_id):
 def api_email_send_samples():
     """Send one sample of each participant email, in `lang`, to an ADMIN address (never to arbitrary recipients).
 
-    Body: {"to": "<admin email>", "lang": "ar"}. Subjects are prefixed so samples are easy to spot/delete.
+    Body: {"lang": "ar", "to": optional admin email (default: first ADMIN_EMAILS entry)}. Subjects are prefixed so samples are easy to spot/delete.
     """
     from types import SimpleNamespace
     from auth import get_admin_emails
@@ -1573,7 +1573,7 @@ def api_email_send_samples():
     lang = catalog.normalize_lang(data.get("lang") or "ar")
     allowed = {a.lower() for a in get_admin_emails()} | {"aaddira@gmail.com"} | {
         u.email.lower() for u in User.query.filter_by(is_admin=True).all() if u.email}
-    to = (data.get("to") or "").strip()
+    to = (data.get("to") or (get_admin_emails() or [""])[0]).strip()  # default: the first configured admin
     if to.lower() not in allowed:
         return jsonify({"error": "Samples can only be sent to an admin address"}), 400
 
